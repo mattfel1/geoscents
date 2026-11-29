@@ -15,7 +15,8 @@ pkill -f pm2  || true
 
 echo "==> Deploying from $REPO_DIR to $DEPLOY_DIR"
 rm -rf "$DEPLOY_DIR"/*
-cp -r "$REPO_DIR"/. "$DEPLOY_DIR"/
+# Everything except the git history (~1GB, not needed to run the site)
+tar -C "$REPO_DIR" --exclude=./.git -cf - . | tar -C "$DEPLOY_DIR" -xf -
 
 cd "$DEPLOY_DIR"
 
