@@ -184,7 +184,7 @@ class Commands {
         let pressed3 = '';
         if (this.mapStyle === 'satellite') pressed3 = '-clicked';
         let button1 = "<span id='classic_button' class='settings-btn-container'><button title='Classic map rendering, with orange land and blue water' class='settings-btn" + pressed1 + "' style='width:74px'>Classic</button></span>"; // as wide as Restart below, so the columns line up
-        let button2 = "<span id='terrain_button' class='settings-btn-container'><button title='Terrain map rendering, using python StadiaMapsTiles' class='settings-btn" + pressed2 + "'>Terrain</button></span>";
+        let button2 = "<span id='terrain_button' class='settings-btn-container'><button title='Terrain map rendering, using python StadiaMapsTiles' class='settings-btn" + pressed2 + "' style='width:74px'>Terrain</button></span>"; // as wide as Kill Bot below
         let button3 = "<span id='satellite_button' class='settings-btn-container'><button title='Satellite map rendering, using python GoogleTiles' class='settings-btn" + pressed3 + "'>Satellite</button></span>";
         $('#settings-box').append($("<span>Map Terrain:</span><span>" + button1 + button2 + button3 + "</span>"));
 
@@ -199,7 +199,8 @@ class Commands {
         } else {
             joeSfx = '-clicked';
         }
-        let joeButton = "<span id='joe_button' class='settings-btn-container'><button title='Toggle the AI bot player that clicks at the average location/time' class='settings-btn" + joeSfx + "'>" + killJoe + "</button></span>";
+        const botKey = navigator.platform.indexOf('Mac') !== -1 ? '⌥K' : 'Alt+K';
+        let joeButton = "<span id='joe_button' class='settings-btn-container'><button title='Toggle the AI bot player that clicks at the average location/time (shortcut: " + botKey + ")' class='settings-btn" + joeSfx + "' style='width:74px'>" + killJoe + " <span style='font-size:8px'>(" + botKey + ")</span></button></span>";
         let muteButton = "<span class='settings-btn-container'><button title='Mute game sound effects' class='settings-btn' id='mute_button'>Mute</button></span>"
         if (this.muted)
             muteButton = "<span class='settings-btn-container'><button title='Unmute game sound effects' class='settings-btn-clicked' id='mute_button'>Unmute</button></span>"

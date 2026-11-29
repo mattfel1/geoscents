@@ -927,12 +927,18 @@ $(document).ready(function() {
             window.scrollTo(x, y);
         }
     }, false);
-    // Alt+R (Option+R on Mac) votes to restart, even while the chat box has focus. Use e.code, since Option+R
-    // produces '®' as e.key on Mac, and preventDefault so that doesn't get typed into chat.
+    // Alt+R (Option+R on Mac) votes to restart and Alt+K toggles the bot, even while the chat box has focus. Use
+    // e.code, since Option+letter produces symbols like '®' as e.key on Mac, and preventDefault so those don't get
+    // typed into chat.
     document.addEventListener('keydown', (e) => {
-        if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyR' || $('.overlay-bg').is(':visible')) return;
-        e.preventDefault();
-        socket.emit('playerReboot');
+        if (!e.altKey || e.ctrlKey || e.metaKey || $('.overlay-bg').is(':visible')) return;
+        if (e.code === 'KeyR') {
+            e.preventDefault();
+            socket.emit('playerReboot');
+        } else if (e.code === 'KeyK') {
+            e.preventDefault();
+            $('#joe_button button').click(); // same as clicking it, including the bot spam limit
+        }
     });
     canvas.addEventListener('mousemove', function(evt) {
         var mousePos = getMousePosInPanel(canvas, evt);

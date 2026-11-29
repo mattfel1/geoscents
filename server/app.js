@@ -207,9 +207,20 @@ app.get('/resources/famers/*', (req, res, next) => {
     const wildcard = req.params['0'];
     res.sendFile(path.join(__dirname, '..', 'resources/famers/' + wildcard));
 });
+// The stats plots' .js data files are stored gzipped (~10x smaller, see geoscents_stats/scripts/upload.sh), so send
+// the .gz copy when there is one and let the browser unzip it
 app.get('/plots/*', (req, res, next) => {
     const wildcard = req.params['0'];
-    res.sendFile(path.join(__dirname, '..', 'plots/' + wildcard));
+    const file = path.join(__dirname, '..', 'plots/' + wildcard);
+    if (wildcard.endsWith('.js') && fs.existsSync(file + '.gz')) {
+        res.set({
+            'Content-Encoding': 'gzip',
+            'Content-Type': 'application/javascript; charset=utf-8',
+            'Vary': 'Accept-Encoding',
+        });
+        return res.sendFile(file + '.gz');
+    }
+    res.sendFile(file);
 });
 app.get('/ads.txt', (req, res, next) => {
     res.sendFile(path.join(__dirname, '..', 'ads.txt'));
