@@ -212,6 +212,31 @@ class Scoreboard {
         $('#scoreboard').append(row);
     }
 
+    // Players who are connected but still choosing a name: "[•••]" with the dots bouncing like a typing indicator
+    postPending(count) {
+        if (!document.getElementById('joining-dots-style')) {
+            $('<style id="joining-dots-style">').text(
+                '.joining-dot{display:inline-block;width:5px;height:5px;margin:0 1px;border-radius:50%;background:#999;' +
+                'animation:joining-bounce 1.2s infinite ease-in-out;vertical-align:middle}' +
+                '.joining-dot:nth-child(2){animation-delay:0.15s}.joining-dot:nth-child(3){animation-delay:0.3s}' +
+                '@keyframes joining-bounce{0%,60%,100%{transform:translateY(0);opacity:0.5}30%{transform:translateY(-4px);opacity:1}}'
+            ).appendTo('head');
+        }
+        for (let i = 0; i < count; i++) {
+            const dots = $('<span>').css('margin', '0 4px').append('<span class="joining-dot"></span><span class="joining-dot"></span><span class="joining-dot"></span>');
+            $('#scoreboard').append($('<div>').css({
+                fontFamily: 'monospace',
+                fontSize: '14px',
+                padding: '3px 6px',
+                color: '#888',
+                border: '2px dashed #bbb',
+                borderRadius: '3px',
+                margin: '2px 4px',
+            }).attr('title', 'Someone is connected and still choosing a name')
+                .append('[').append(dots).append(']'));
+        }
+    }
+
     clearScores() {
         $('#scoreboard').empty();
         $('#leaderboard').empty();

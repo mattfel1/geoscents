@@ -511,6 +511,9 @@ $(document).ready(function() {
     socket.on('post score', (rank, name, color, score, wins, famerName, roundPoints, round) => {
         scoreboard.postScore(rank, name, color, score, wins, famerName, roundPoints, round)
     });
+    socket.on('post pending', (count) => {
+        scoreboard.postPending(count);
+    });
     socket.on('post group', (category, dict) => {
         scoreboard.postGroup(category, dict)
     });

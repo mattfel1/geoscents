@@ -569,6 +569,9 @@ class Room {
             }
             if (player.choseName) socket.emit('post score', player.rank, you + player.getName(), player.color, player.score, player.wins, player.flair ? player.name : '', player.lastRoundPoints, round);
         })
+        // Connected but still on the name popup (not counting this viewer, who can see their own popup)
+        const pending = Array.from(this.players.values()).filter(p => !p.choseName && p.id !== socketId).length;
+        if (pending > 0) socket.emit('post pending', pending);
     }
 
     decrementTimer() {

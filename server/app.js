@@ -579,6 +579,8 @@ io.on('connection', (socket) => {
                     perfect_msg = ' WHO ACHIEVED A PERFECT SCORE ON ' + flair;
                 var join_msg = nameCard(info['color'], info['name']) + sysMsg("is a hall of famer " + perfect_msg + " (with public hash " + famerpublichash + ")! " + bad_msg) + "<br>";
                 emitToRoomExcept(CONSTANTS.LOBBY, socket, join_msg);
+                // The famer sees it too, so they know their own public hash
+                socket.emit("update messages", CONSTANTS.LOBBY, join_msg);
             }
             // Send whispers to specific players
             const specificGreeting = (socket, name, target, msg) => {
