@@ -371,6 +371,17 @@ const push = (msg) => {
     });
 };
 
+// URL of a player's hall of fame page, or '' if they don't have one. Cached briefly since scoreboards redraw often.
+const famerPageCache = new Map();
+const famerPage = (rawName) => {
+    const name = String(rawName).replace(/ /g, '_');
+    const cached = famerPageCache.get(name);
+    if (cached && Date.now() - cached.time < 60 * 1000) return cached.url;
+    const url = fs.existsSync('/scratch/famers/' + name + '.html') ? '/resources/famers/' + encodeURIComponent(name) + '.html' : '';
+    famerPageCache.set(name, { url, time: Date.now() });
+    return url;
+};
+
 // Disconnects and JS errors reported by players' browsers, see client.js. Only JS errors are pushed, at most once
 // per CLIENT_ERROR_PUSH_PERIOD so a burst of reports can't flood the phone.
 const CLIENT_ERROR_PUSH_PERIOD = 10 * 60 * 1000;
@@ -1015,6 +1026,7 @@ module.exports = {
     log,
     logFeedback,
     logClientError,
+    famerPage,
     logMessage,
     logPlayerHistory,
     recordGuesses,

@@ -238,7 +238,8 @@ class Scoreboard {
             broken: dict['recordBroken' + i],
             low: dict['recordLow' + i],
             count: dict['recordCount' + i] || 1,
-            scores: dict['recordScores' + i] || []
+            scores: dict['recordScores' + i] || [],
+            page: dict['recordPage' + i]
         }));
 
         const header = $('<div>').css({
@@ -269,9 +270,19 @@ class Scoreboard {
 
             const left = $('<span>').html(
                 '<span style="margin-right:4px">' + MEDALS[i] + '</span>' +
-                '<span style="color:' + slot.color + ';font-weight:bold">' + slot.name + '</span>' +
+                '<span class="record-name" style="color:' + slot.color + ';font-weight:bold">' + slot.name + '</span>' +
                 '<span style="font-size:11px">' + badge + '</span>'
             );
+            // The record holder's name opens their hall of fame page (the rest of the card expands the score list)
+            if (slot.page) {
+                left.find('.record-name').css({
+                    cursor: 'pointer',
+                    textDecoration: 'underline dotted'
+                }).attr('title', 'View hall of fame page').on('click', (e) => {
+                    e.stopPropagation();
+                    window.open(slot.page, '_blank');
+                });
+            }
             const right = $('<span>').css({
                     fontWeight: 'bold',
                     color: '#222',

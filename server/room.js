@@ -552,10 +552,10 @@ class Room {
 
     printScoresWithSelf(socket, socketId) {
         if (this.map !== CONSTANTS.LOBBY) {
-            socket.emit('post group', 'Yearly Records:', records.forClient(this.allRecord));
-            socket.emit('post group', 'Monthly Records:', records.forClient(this.monthRecord));
-            socket.emit('post group', 'Weekly Records:', records.forClient(this.weekRecord));
-            socket.emit('post group', 'Daily Records:', records.forClient(this.dayRecord));
+            socket.emit('post group', 'Yearly Records:', records.forClient(this.allRecord, helpers.famerPage));
+            socket.emit('post group', 'Monthly Records:', records.forClient(this.monthRecord, helpers.famerPage));
+            socket.emit('post group', 'Weekly Records:', records.forClient(this.weekRecord, helpers.famerPage));
+            socket.emit('post group', 'Daily Records:', records.forClient(this.dayRecord, helpers.famerPage));
             socket.emit('post score title', this.citysrc);
         } else {
             socket.emit('post lobby', helpers.hallJsonToBoard(this.hall_of_fame));

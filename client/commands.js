@@ -183,7 +183,7 @@ class Commands {
         if (this.mapStyle === 'terrain') pressed2 = '-clicked';
         let pressed3 = '';
         if (this.mapStyle === 'satellite') pressed3 = '-clicked';
-        let button1 = "<span id='classic_button' class='settings-btn-container'><button title='Classic map rendering, with orange land and blue water' class='settings-btn" + pressed1 + "'>Classic</button></span>";
+        let button1 = "<span id='classic_button' class='settings-btn-container'><button title='Classic map rendering, with orange land and blue water' class='settings-btn" + pressed1 + "' style='width:74px'>Classic</button></span>"; // as wide as Restart below, so the columns line up
         let button2 = "<span id='terrain_button' class='settings-btn-container'><button title='Terrain map rendering, using python StadiaMapsTiles' class='settings-btn" + pressed2 + "'>Terrain</button></span>";
         let button3 = "<span id='satellite_button' class='settings-btn-container'><button title='Satellite map rendering, using python GoogleTiles' class='settings-btn" + pressed3 + "'>Satellite</button></span>";
         $('#settings-box').append($("<span>Map Terrain:</span><span>" + button1 + button2 + button3 + "</span>"));
@@ -191,7 +191,7 @@ class Commands {
         // Add joe and reset buttons
         // Shortcut is Alt+R (Option+R on Mac), see client.js
         const restartKey = navigator.platform.indexOf('Mac') !== -1 ? '⌥R' : 'Alt+R';
-        let rebootButton = "<span id='reboot_button' class='settings-btn-container'><button title='Vote to restart the current game (shortcut: " + restartKey + "). When all players vote, a new game will immediately start' class='settings-btn'>Restart (" + restartKey + ")</button></span>";
+        let rebootButton = "<span id='reboot_button' class='settings-btn-container'><button title='Vote to restart the current game (shortcut: " + restartKey + "). When all players vote, a new game will immediately start' class='settings-btn' style='width:74px'>Restart <span style='font-size:8px'>(" + restartKey + ")</span></button></span>";
         let killJoe = 'Kill Bot';
         let joeSfx = '';
         if (!this.hasJoe) {

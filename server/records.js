@@ -4,7 +4,7 @@
  * A board file keeps `entries`: every score that is part of a displayed slot, best first, with repeats of the same
  * score by the same player counted rather than duplicated. The five slots the client shows (record1..5,
  * recordName1..5, ...) are derived from the entries: a player's consecutive scores within RECORD_BUCKET_WIDTH of
- * their best share one slot, shown as "6600 - 6571 (5x)". Another player's score in between splits the run, so a
+ * their best share one slot, shown as "6599 - 6571 (5x)". Perfect scores only share a slot with each other: "6600 (3x)". Another player's score in between splits the run, so a
  * new score always gets its own slot, even if that pushes two others off the board. recordScores1..5 list the
  * [score, count] pairs in each slot so the client can show the breakdown.
  */
@@ -44,7 +44,9 @@ const boardOf = (entries) => {
     const slots = [];
     for (const e of entries) {
         const last = slots[slots.length - 1];
-        if (last && last[0].rawName === e.rawName && last[0].score - e.score < CONSTANTS.RECORD_BUCKET_WIDTH) last.push(e);
+        // Perfect scores get a bucket of their own rather than sharing one with near-perfect scores
+        const sameKind = (last && last[0].score === CONSTANTS.PERFECT_SCORE) === (e.score === CONSTANTS.PERFECT_SCORE);
+        if (last && last[0].rawName === e.rawName && sameKind && last[0].score - e.score < CONSTANTS.RECORD_BUCKET_WIDTH) last.push(e);
         else slots.push([e]);
     }
     const board = copy(CONSTANTS.INIT_RECORD);
@@ -81,10 +83,16 @@ const addScore = (board, score, name, rawName, color) => {
 // Turn off the "new record" badges
 const clearBroken = (board) => boardOf(entriesOf(board).map(e => Object.assign(e, { broken: false })));
 
-// What the client needs (the slots), without the entries behind them
-const forClient = (board) => {
+// What the client needs (the slots), without the entries behind them. pageFor(rawName) gives the record holder's
+// hall of fame page, if any, so the client can link to it.
+const forClient = (board, pageFor) => {
     const out = Object.assign({}, board);
     delete out.entries;
+    if (pageFor) {
+        for (let i = 1; i <= NUM_SLOTS; i++) {
+            if (out['record' + i] > 0) out['recordPage' + i] = pageFor(out['recordRawName' + i] || rawNameOf(out['recordName' + i]));
+        }
+    }
     return out;
 };
 
