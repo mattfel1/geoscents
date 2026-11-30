@@ -336,16 +336,20 @@ class MapPanel {
         ctx.restore();
     }
 
-    // The reveal box: a few lines of {text, color}, top centre. If the answer would be under it, it slides sideways
-    // just far enough to clear it (staying near where everyone is looking)
+    // The reveal box: lines of { size, parts: [{ text, color }] }, top centre. If the answer would be under it, it
+    // slides sideways just far enough to clear it (staying near where everyone is looking)
     drawRevealBox(lines, answer) {
+        lines = lines.filter(l => l.parts.length);
         if (!lines.length) return;
         const ctx = this.ctx;
         ctx.save();
-        ctx.font = 'bold 18px Arial';
-        const lineHeight = 24;
-        const width = Math.max(...lines.map(l => ctx.measureText(l.text).width)) + 24;
-        const height = lines.length * lineHeight + 8;
+        const fontFor = (line) => 'bold ' + line.size + 'px Arial';
+        const lineWidth = (line) => {
+            ctx.font = fontFor(line);
+            return line.parts.reduce((w, part) => w + ctx.measureText(part.text).width, 0);
+        };
+        const width = Math.max(...lines.map(lineWidth)) + 24;
+        const height = lines.reduce((h, line) => h + line.size + 6, 0) + 8;
         const gap = 40;
         let x = (CONSTANTS.MAP_WIDTH - width) / 2;
         const y = 62;
@@ -361,9 +365,17 @@ class MapPanel {
         else ctx.rect(x, y, width, height);
         ctx.fill();
         ctx.globalAlpha = 1;
-        lines.forEach((line, i) => {
-            ctx.fillStyle = line.color;
-            ctx.fillText(line.text, x + 12, y + 4 + (i + 1) * lineHeight - 6);
+        let baseline = y + 4;
+        lines.forEach((line) => {
+            baseline += line.size + 6;
+            ctx.font = fontFor(line);
+            let cursor = x + 12 + (width - 24 - lineWidth(line)) / 2; // centred
+            ctx.font = fontFor(line);
+            line.parts.forEach((part) => {
+                ctx.fillStyle = part.color;
+                ctx.fillText(part.text, cursor, baseline - 6);
+                cursor += ctx.measureText(part.text).width;
+            });
         });
         ctx.restore();
     }

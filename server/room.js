@@ -634,17 +634,15 @@ class Room {
                 error_unit = "m";
             }
             let clicktime = Math.floor(player.clickedAt * 10) / 10;
-            let points_str = ("Points: <b>" + points.toString() + "</b>").padEnd(19).replace(/\s/g, "&nbsp;");
-            let dist_str = ("Error (" + error_unit + "): <b>" + dist.toString() + "</b>").padEnd(26).replace(/\s/g, "&nbsp;");
-            let time_str = ("Seconds Remaining: <b>" + clicktime.toString() + "</b>").padEnd(34).replace(/\s/g, "&nbsp;");
-            let playerScoreLine = points_str + dist_str + time_str
-            // Same "closer than X% of past players" as the reveal label (left out if there's no crowd data)
+            // One compact line per player (it has to fit the 800px history panel on one row)
+            const parts = ["<b>" + points + "</b> pts", dist + " " + error_unit, clicktime + "s left"];
+            // Same "closer than X% of past players" as the reveal (left out if there's no crowd data)
             const seen = crowd.reveal(map, cityKey, player.geoError);
-            if (seen) playerScoreLine += "Closer than <b>" + seen.beat + "%</b>";
+            if (seen) parts.push("closer than <b>" + seen.beat + "%</b>");
+            let playerScoreLine = parts.join(" &middot; ");
             if (player.geoError === 999999) {
-                playerScoreLine = " (Did not guess)";
+                playerScoreLine = "<i>did not guess</i>";
             }
-            playerScoreLine = playerScoreLine
             historyScore(player, playerScoreLine);
             player.score = newScore;
             player.lastRoundPoints = points;
@@ -1192,11 +1190,11 @@ class Room {
     }
     historyScore(player, score) {
         const room = this.roomName;
+        const isBot = player.name.startsWith('Average ');
         this.clients.forEach((socket, id) => {
-            let name = player.name;
-            if (player.id === id) name = "*" + name;
-            name = name.padEnd(16).replace(/\s/g, "&nbsp;");;
-            socket.emit('add history', room, "<tt><font color=\"" + player.color + "\"><b>  " + name + "</b>: " + score + "</font></tt><br>")
+            const name = (player.id === id ? '\u25B6 ' : '') + player.name;
+            const card = isBot ? botCard(name) : nameCard(player.color, name);
+            socket.emit('add history', room, '<div style="white-space:nowrap;margin:3px 0 3px 8px;">' + card + score + '</div>');
         });
     }
 

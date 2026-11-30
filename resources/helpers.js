@@ -364,8 +364,14 @@ const logFeedback = (payload) => {
 
 // Pushover notification via the push function in /root/.bashrc (needs -i, .bashrc returns early otherwise).
 // The message is passed as an argument, never interpolated into the command.
+// After the server drops root it can't read the Pushover token, so alerts go through a helper that stayed root
+let pusher = null;
+const setPusher = (child) => {
+    pusher = child;
+};
 const push = (msg) => {
     if (process.env.LOCAL_DEV) return;
+    if (pusher && pusher.connected) return pusher.send(String(msg));
     execFile('bash', ['-i', '-c', 'push "$1"', 'push', msg], (err) => {
         if (err) console.log("pushover failed: " + err.message);
     });
@@ -1031,6 +1037,7 @@ module.exports = {
     logClientError,
     famerPage,
     push,
+    setPusher,
     escapeHtml,
     logMessage,
     logPlayerHistory,

@@ -118,6 +118,35 @@ const Room = require('./room.js')
 const CONSTANTS = require('../resources/constants.js');
 const helpers = require('../resources/helpers.js');
 
+// Once the ports are open and the TLS key is read, stop being root, so a bug in the game can never read or change
+// anything outside what the game itself owns (/scratch). Only on a server where the 'geoscents' user exists
+// (scripts/deploy.sh gives it /scratch); otherwise keep running as before.
+const RUN_AS = 'geoscents';
+const dropRoot = () => {
+    if (!process.getuid || process.getuid() !== 0) return;
+    let pw;
+    try {
+        pw = require('child_process').execFileSync('id', ['-u', RUN_AS]).toString().trim();
+    } catch (e) {
+        console.log('No ' + RUN_AS + ' user on this machine, so the server keeps running as root');
+        return;
+    }
+    helpers.setPusher(require('child_process').fork(path.join(__dirname, 'pusher.js')));
+    process.setgroups([]);
+    process.setgid(RUN_AS);
+    process.setuid(RUN_AS);
+    console.log('Running as ' + RUN_AS + ' (uid ' + pw + ')');
+};
+{
+    const servers = [httpServer, httpsServer];
+    let waiting = servers.length;
+    servers.forEach((server) => {
+        if (server.listening) waiting--;
+        else server.once('listening', () => { if (--waiting === 0) dropRoot(); });
+    });
+    if (waiting === 0) dropRoot();
+}
+
 // This notification is annoying
 // helpers.logFeedback("Geoscents rebooted!");
 
@@ -132,18 +161,20 @@ app.use(bodyParser.urlencoded({
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Handle post request to report growth error, from geoscents_stats on my local machine
+// Old feedback inbox (nothing on the site posts here any more). Logged, never echoed back (echoing it as HTML let a
+// link run scripts on geoscents.net), capped in size and rate-limited per IP so it can't be used to fill the disk.
+const feedbackPosts = new Map(); // ip -> [timestamps in the last hour]
 app.post('/', (req, res) => {
-    console.log("Handling post...")
-
-    let recognized_post = Object.keys(req.body).indexOf('msg') !== -1
-    if (recognized_post) {
-        let msg = req.body['msg']
-        console.log("post msg: " + msg)
-        helpers.logFeedback(msg);
-        res.send("Handled post request with msg: " + msg);
-    } else {
-        console.log("unrecognized post!")
-    }
+    const msg = req.body && req.body['msg'];
+    if (typeof msg !== 'string' || !msg.trim()) return res.status(400).type('text/plain').send('Expected a msg field');
+    const ip = req.ip || '';
+    const recent = (feedbackPosts.get(ip) || []).filter(t => Date.now() - t < 60 * 60 * 1000);
+    if (recent.length >= 5) return res.status(429).type('text/plain').send('Too many messages, try again later');
+    recent.push(Date.now());
+    feedbackPosts.set(ip, recent);
+    if (feedbackPosts.size > 10000) feedbackPosts.clear();
+    helpers.logFeedback(msg.slice(0, 2000).replace(/[\r\n]+/g, ' '));
+    res.type('text/plain').send('Thanks for the feedback!');
 });
 
 app.get('/', (req, res, next) => {
@@ -567,19 +598,19 @@ io.on('connection', (socket) => {
             }
             let name_ok = name.length >= 1 && name.length <= 14 && /^[a-zA-Z0-9][a-zA-Z0-9 ?!]+[a-zA-Z0-9]$/.test(name);
             if (!name_ok) {
-                rooms[CONSTANTS.LOBBY].whisperMessage(socket, "<b>Changing name to Error because your name was invalid: " + name + "</b><br>", () => {});
+                rooms[CONSTANTS.LOBBY].whisperMessage(socket, "<b>Changing name to Error because your name was invalid: " + helpers.escapeHtml(name) + "</b><br>", () => {});
                 name = "Error"
             }
 
             const color_ok = CONSTANTS.COLORS.indexOf(color) !== -1 || color == "random"
             if (!color_ok) {
-                rooms[CONSTANTS.LOBBY].whisperMessage(socket, "<b>Changing color to red because your color was invalid: " + color + "</b><br>", () => {});
+                rooms[CONSTANTS.LOBBY].whisperMessage(socket, "<b>Changing color to red because your color was invalid: " + helpers.escapeHtml(color) + "</b><br>", () => {});
                 color = "red"
             }
 
             let logger_ok = logger == "Yes" || logger == "No"
             if (!logger_ok) {
-                rooms[CONSTANTS.LOBBY].whisperMessage(socket, "<b>Changing logger to Yes because your logger was invalid: " + logger + "</b><br>", () => {});
+                rooms[CONSTANTS.LOBBY].whisperMessage(socket, "<b>Changing logger to Yes because your logger was invalid: " + helpers.escapeHtml(logger) + "</b><br>", () => {});
                 logger = "Yes"
             }
 

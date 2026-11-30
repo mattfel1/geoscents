@@ -59,6 +59,10 @@ mv "$NEXT_DIR" "$DEPLOY_DIR"
 echo "==> Starting server in screen session 'geoscents'"
 screen -S geoscents -X quit > /dev/null 2>&1 || true
 cd "$DEPLOY_DIR"
+# The game drops root after startup and runs as 'geoscents' (server/app.js dropRoot), which needs to own /scratch.
+# Re-chown every deploy, since anything run there by hand as root (scripts, edits) creates root-owned files.
+id geoscents >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin geoscents
+chown -R geoscents:geoscents /scratch
 screen -dmS geoscents bash -c "$PM2_PATTERN 2>&1 | tee ${NPM_LOG:-/root/npm_log}"
 for i in $(seq 1 30); do
     if curl -sk -o /dev/null --max-time 2 "$CHECK_URL"; then
