@@ -418,6 +418,18 @@ $(document).ready(function() {
     socket.on('resume token', (token) => {
         resumeToken = token;
     });
+    // The version of the server this page was loaded from (the first one we hear), to tell after a reconnect whether
+    // the server now runs different code (then reload to get it) or the same (then rejoin without reloading)
+    let pageVersion = null;
+    socket.on('server version', (version) => {
+        if (pageVersion === null) pageVersion = version;
+    });
+    // Sent just before a deploy restarts the server
+    let serverUpdating = false;
+    socket.on('server updating', () => {
+        serverUpdating = true;
+        showToast('warning', '🔧 Updating GeoScents, back in a few seconds');
+    });
     let reconnectCountdown = null;
     socket.on('disconnect', (reason) => {
         if (reason === 'io client disconnect') return; // our own pagehide disconnect
@@ -430,7 +442,8 @@ $(document).ready(function() {
         const graceSecs = CONSTANTS.DISCONNECT_GRACE_MS / 1000;
         const showCountdown = () => {
             const secs = Math.round((Date.now() - lastDisconnect.time) / 1000);
-            if (secs <= graceSecs) commands.drawCommand("Connection lost, reconnecting... " + secs + "s / " + graceSecs + "s before you lose your spot", "", "", "", 0, false, false, false);
+            if (serverUpdating) commands.drawCommand("🔧 Updating GeoScents... back in a few seconds (" + secs + "s)", "", "", "", 0, false, false, false);
+            else if (secs <= graceSecs) commands.drawCommand("Connection lost, reconnecting... " + secs + "s / " + graceSecs + "s before you lose your spot", "", "", "", 0, false, false, false);
             // The server's grace period starts when it notices the drop, so the spot may or may not be gone yet.
             // Either way, reconnecting brings them back: resumed if it is still held, otherwise reloaded and rejoined.
             else commands.drawCommand("Still reconnecting... " + secs + "s. You may have lost your spot, but you'll rejoin automatically", "", "", "", 0, false, false, false);
@@ -451,6 +464,27 @@ $(document).ready(function() {
         reportError(msg, false, () => location.reload());
         setTimeout(() => location.reload(), 2000);
     };
+    let onMovedTo = null; // set up with the room handlers below
+    // The server restarted (e.g. a deploy) but runs the same code as this page: join again without reloading.
+    // Private/public rooms need a code or may be gone, so those players go back to the lobby.
+    const rejoinInPlace = (msg) => {
+        reportError(msg, false);
+        let lastJoin = null;
+        try {
+            lastJoin = JSON.parse(sessionStorage.getItem("last_join"));
+        } catch (e) {}
+        const room = myRoomName;
+        const backTo = room && !room.startsWith('private') && !room.startsWith('public') ? room : CONSTANTS.LOBBY;
+        socket.emit('newPlayer'); // puts us in the lobby on the server
+        if (lastJoin) socket.emit('playerJoin', ...lastJoin, () => {
+            if (backTo !== CONSTANTS.LOBBY) socket.emit('moveTo', backTo);
+            else if (room !== CONSTANTS.LOBBY) onMovedTo(CONSTANTS.LOBBY, CONSTANTS.LOBBY, CONSTANTS.LOBBY, CONSTANTS.LOBBY_STATE);
+        });
+        commands.drawCommand(serverUpdating ? "GeoScents updated!" : "Reconnected!", "", "", "", 0, false, false, false);
+        showToast('info', serverUpdating ? '✅ GeoScents updated' : '✅ Reconnected after ' + Math.round((Date.now() - lastDisconnect.time) / 1000) + 's');
+        lastDisconnect = null;
+        serverUpdating = false;
+    };
     const resumed = (how) => {
         reportError("resumed (" + how + ")" + describeDisconnect(), false);
         commands.drawCommand("Reconnected!", "", "", "", 0, false, false, false);
@@ -462,8 +496,9 @@ $(document).ready(function() {
         clearInterval(reconnectCountdown);
         if (resumeToken) {
             // New socket id: ask the server to hand our player over from the old connection
-            socket.emit('resume', resumeToken, (ok) => {
+            socket.emit('resume', resumeToken, (ok, serverVersion) => {
                 if (ok) resumed("token");
+                else if (serverVersion && serverVersion === pageVersion) rejoinInPlace("rejoined in place (server restarted)" + describeDisconnect());
                 else reloadAndRejoin("reconnected (could not resume)" + describeDisconnect());
             });
         } else {
@@ -806,7 +841,8 @@ $(document).ready(function() {
     socket.on('request boot', function(id) {
         socket.emit('bootPlayer', id)
     });
-    socket.on('moved to', (mapName, roomName, roomCitysrc, roomState) => {
+    // Also called directly by rejoinInPlace to put this page back in the lobby
+    onMovedTo = (mapName, roomName, roomCitysrc, roomState) => {
         scoreboard.currentRound = -1;
         myMap = mapName;
         map.myMap = mapName;
@@ -847,7 +883,8 @@ $(document).ready(function() {
             });
             document.getElementById('cmd-flag').style.visibility = 'hidden';
         }
-    });
+    };
+    socket.on('moved to', onMovedTo);
     socket.on("clear study points", () => {
         studyPoints = []
     })

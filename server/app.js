@@ -346,6 +346,21 @@ var playerRooms = new Map();
 var pendingRemovals = new Map(); // socket id -> timer that removes a disconnected player after the grace period
 var resumeTokens = new Map(); // secret token given to each player -> their current socket id, see 'resume'
 
+// Commit this build was deployed from (written by scripts/deploy.sh). A browser that reconnects to a server
+// running the same version can rejoin without reloading; otherwise it reloads to get the new client code.
+const SERVER_VERSION = (() => {
+    try {
+        return fs.readFileSync(path.join(__dirname, '..', 'VERSION'), 'utf8').trim();
+    } catch (e) {
+        return 'dev';
+    }
+})();
+// deploy.sh sends SIGUSR2 just before swapping in a new version, so players see why they're about to disconnect
+process.on('SIGUSR2', () => {
+    helpers.log("Deploy starting, warning players");
+    io.sockets.emit('server updating');
+});
+
 const WELCOME_MESSAGE1 = 'Try out some other geography games, <a href=https://statdle.com/ target=\"_blank\">statdle</a>, <a href=https://worldle.teuteuf.fr/ target=\"_blank\">worldle</a>, and <a href=https://geoquest.wout.space/ target=\"_blank\">geoquest</a>!<br><br> ' +
     '[ <b>GREETING</b> ] Welcome to Geoscents, an online multiplayer world geography game! ' +
     'This is an attempt at recreating the similarly-named game from the mid 2000s, Geosense (geosense.net), which is no longer available. ' +
@@ -385,6 +400,7 @@ const announce = (text) => {
 
 io.on('connection', (socket) => {
     console.log('a user connected:', socket.id);
+    socket.emit('server version', SERVER_VERSION);
     let clientErrorCount = 0;
     // isError: a real JS error (pushed to the phone) rather than a reconnect report (only logged)
     socket.on('client error', (report, isError, cb) => {
@@ -425,9 +441,9 @@ io.on('connection', (socket) => {
     socket.on('resume', (token, cb) => {
         const oldId = resumeTokens.get(token);
         if (typeof cb !== 'function') return;
-        if (!oldId || oldId === socket.id || !playerRooms.has(oldId) || playerRooms.has(socket.id)) return cb(false);
+        if (!oldId || oldId === socket.id || !playerRooms.has(oldId) || playerRooms.has(socket.id)) return cb(false, SERVER_VERSION);
         const room = playerRooms.get(oldId);
-        if (!room.clients.has(oldId)) return cb(false);
+        if (!room.clients.has(oldId)) return cb(false, SERVER_VERSION);
         if (pendingRemovals.has(oldId)) {
             clearTimeout(pendingRemovals.get(oldId));
             pendingRemovals.delete(oldId);
