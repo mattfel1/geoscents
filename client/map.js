@@ -317,10 +317,10 @@ class MapPanel {
             'row': dest_row
         }
     }
-    // At the reveal: where past players clicked for this city, and what share of them you beat. The glow is drawn
-    // before this round's dots (so they sit on top) and blended with multiply, which tints the land but never lightens
-    // a border line, so the map stays readable. points is a flat [col, row, col, row, ...] sample.
-    drawCrowd(points, beat, answer) {
+    // At the reveal: where past players clicked for this city (soft glow, drawn before this round's dots so they sit on
+    // top), blended with multiply so it tints the land but never lightens a border line. points is a flat
+    // [col, row, col, row, ...] sample.
+    drawCrowdGlow(points) {
         const ctx = this.ctx;
         ctx.save();
         ctx.globalCompositeOperation = 'multiply';
@@ -333,23 +333,38 @@ class MapPanel {
             ctx.fillStyle = glow;
             ctx.fillRect(x - 14, y - 14, 28, 28);
         }
-        ctx.globalCompositeOperation = 'source-over';
-        const text = 'Closer than ' + beat + '% of players';
+        ctx.restore();
+    }
+
+    // The reveal box: a few lines of {text, color}, top centre. If the answer would be under it, it slides sideways
+    // just far enough to clear it (staying near where everyone is looking)
+    drawRevealBox(lines, answer) {
+        if (!lines.length) return;
+        const ctx = this.ctx;
+        ctx.save();
         ctx.font = 'bold 18px Arial';
-        const width = ctx.measureText(text).width + 24;
-        const x = (CONSTANTS.MAP_WIDTH - width) / 2;
-        // Top centre, unless the answer is under it: then bottom centre
-        let y = 62;
-        if (answer && answer.col > x - 40 && answer.col < x + width + 40 && answer.row < y + 30 + 40) y = CONSTANTS.MAP_HEIGHT - 60;
+        const lineHeight = 24;
+        const width = Math.max(...lines.map(l => ctx.measureText(l.text).width)) + 24;
+        const height = lines.length * lineHeight + 8;
+        const gap = 40;
+        let x = (CONSTANTS.MAP_WIDTH - width) / 2;
+        const y = 62;
+        if (answer && answer.col > x - gap && answer.col < x + width + gap && answer.row < y + height + gap) {
+            if (answer.col >= CONSTANTS.MAP_WIDTH / 2) x = answer.col - gap - width;
+            else x = answer.col + gap;
+            x = Math.max(10, Math.min(CONSTANTS.MAP_WIDTH - width - 10, x));
+        }
         ctx.globalAlpha = 0.85;
         ctx.fillStyle = 'white';
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x, y, width, 30, 8);
-        else ctx.rect(x, y, width, 30);
+        if (ctx.roundRect) ctx.roundRect(x, y, width, height, 8);
+        else ctx.rect(x, y, width, height);
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#c05a00';
-        ctx.fillText(text, x + 12, y + 21);
+        lines.forEach((line, i) => {
+            ctx.fillStyle = line.color;
+            ctx.fillText(line.text, x + 12, y + 4 + (i + 1) * lineHeight - 6);
+        });
         ctx.restore();
     }
 

@@ -873,12 +873,11 @@ class Room {
             // Where past players clicked for this city (drawn under this round's dots) and the share you beat
             const player = this.players.get(socket.id);
             const distance = player && player.clicked && player.geoError < 999999 ? player.geoError : null;
+            // Always sent (the client's reveal box also shows your points and goal); empty when there's no crowd data.
+            // The answer's position lets the client keep that box from covering it.
             const seen = crowd.reveal(this.map, citystring, distance);
-            if (seen) {
-                // where the answer is, so the client can keep its label from covering it
-                const answer = Geography.geoToPixel(this.map, parseFloat(this.target['lat']), parseFloat(this.target['lng']));
-                socket.emit('crowd', seen.points, seen.beat, answer);
-            }
+            const answer = Geography.geoToPixel(this.map, parseFloat(this.target['lat']), parseFloat(this.target['lng']));
+            socket.emit('crowd', seen ? seen.points : [], seen ? seen.beat : null, answer);
             this.revealAll(socket);
             // Move the following to GUESS_STATE to make images pop up at the start of round
             try {

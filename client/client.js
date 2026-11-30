@@ -837,9 +837,21 @@ $(document).ready(function() {
         map.drawMap(mapLayer.room);
         mapLayer.draws.forEach((draw) => draw());
     };
+    // The reveal: the crowd glow (if on and there's data), then a box with your points this round, the share of past
+    // players you beat, and your goal, so it's all on the map. Built now, so redraws (Alt+C) show the same numbers.
     socket.on('crowd', (points, beat, answer) => {
+        const points_line = (scoreboard.myRoundPoints >= 0 ? '+' + scoreboard.myRoundPoints + ' pts' : '');
+        const goal = scoreboard.goalLine();
         drawOnMap(() => {
-            if (commands.crowd) map.drawCrowd(points, beat, answer);
+            if (commands.crowd && points.length) map.drawCrowdGlow(points);
+            const first = [points_line];
+            if (commands.crowd && beat !== null) first.push('Closer than ' + beat + '% of players');
+            const lines = [{
+                text: first.filter(Boolean).join('  \u00b7  '),
+                color: '#c05a00'
+            }];
+            if (goal) lines.push(goal);
+            map.drawRevealBox(lines.filter(l => l.text), answer);
         });
     });
     socket.on('draw point', (coords, color, radius) => {

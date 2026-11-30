@@ -79,6 +79,15 @@ class Scoreboard {
         };
     }
 
+    // The goal as one plain line for the reveal box on the map (null when no goal is set)
+    goalLine() {
+        const pace = this._paceInfo(this.myScore || 0);
+        if (!pace || pace.noData) return null;
+        if (pace.achieved) return { text: pace.goalName + ': \u2713 achieved!', color: '#2a2' };
+        if (pace.impossible) return { text: pace.goalName + ': out of reach (' + pace.maxPossible + ' max)', color: '#c00' };
+        return { text: pace.goalName + ': need ' + pace.needed + ' pts/round', color: '#333' };
+    }
+
     _paceDisplay(pace) {
         const dot = 'style="text-decoration:underline dotted;cursor:pointer"';
         if (!pace) return {
@@ -107,6 +116,10 @@ class Scoreboard {
     postScore(rank, name, color, score, wins, famerName, roundPoints, round) {
         const isYou = name.startsWith('*');
         const displayName = isYou ? name.slice(1) : name;
+        if (isYou) {
+            this.myScore = score;
+            this.myRoundPoints = roundPoints;
+        }
         const isBot = displayName.startsWith('Average ');
 
         let botTooltip = '';
