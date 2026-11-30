@@ -58,6 +58,7 @@ const boardOf = (entries) => {
         board['recordName' + n] = members[0].name;
         board['recordRawName' + n] = members[0].rawName;
         board['recordColor' + n] = members[0].color;
+        board['recordSupporter' + n] = (members.find(m => m.supporter) || {}).supporter || '';
         board['recordBroken' + n] = members.some(m => m.broken);
         board['recordScores' + n] = members.map(m => [m.score, m.count]); // shown when the slot is clicked
     });
@@ -66,7 +67,9 @@ const boardOf = (entries) => {
 };
 
 // Add a score to a board. Returns the new board and whether the score made it onto the board.
-const addScore = (board, score, name, rawName, color) => {
+// supporterCode: the public hash of a supporter who logged in with their private hash (lets the board shimmer the entry
+// while their perks last), or '' for everyone else
+const addScore = (board, score, name, rawName, color, supporterCode) => {
     const entries = entriesOf(board);
     let entry = entries.find(e => e.score === score && e.rawName === rawName);
     if (entry) {
@@ -76,6 +79,7 @@ const addScore = (board, score, name, rawName, color) => {
         entry = { score, name, rawName, color, count: 1, broken: true };
         entries.push(entry);
     }
+    if (supporterCode) entry.supporter = supporterCode;
     const next = boardOf(entries);
     return { board: next, placed: next.entries.includes(entry) };
 };
@@ -85,9 +89,15 @@ const clearBroken = (board) => boardOf(entriesOf(board).map(e => Object.assign(e
 
 // What the client needs (the slots), without the entries behind them. pageFor(rawName) gives the record holder's
 // hall of fame page, if any, so the client can link to it.
-const forClient = (board, pageFor) => {
+// isSupporter(publicHash) says whether that supporter's perks are active, so their entries shimmer.
+const forClient = (board, pageFor, isSupporter) => {
     const out = Object.assign({}, board);
     delete out.entries;
+    for (let i = 1; i <= NUM_SLOTS; i++) {
+        const code = out['recordSupporter' + i];
+        delete out['recordSupporter' + i]; // the client only needs yes/no
+        if (code && isSupporter && isSupporter(code)) out['recordShiny' + i] = true;
+    }
     if (pageFor) {
         for (let i = 1; i <= NUM_SLOTS; i++) {
             if (out['record' + i] > 0) out['recordPage' + i] = pageFor(out['recordRawName' + i] || rawNameOf(out['recordName' + i]));

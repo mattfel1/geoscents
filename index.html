@@ -129,6 +129,10 @@
                     </select>
                 </span>
                 <div style="text-align: center;vertical-align: middle;"><input type="submit" value="Join!" /></div>
+                <div class="support-row">
+                    <label><input type="checkbox" id="show_ads" checked /> Show a small ad (it helps pay for the server 🙏)</label>
+                    <button type="button" class="donate-pill">Donate</button>
+                </div>
             </div>
         </form>
     </div>
@@ -177,19 +181,23 @@
                             <input type="submit" value="Send!" />
                         </form>
                         <div id="history" style="overflow:auto;width:1050px;height:275px;background:#ffffff;border:1px dotted black;text-align:left;"></div>
+                        <!-- Ad slots stay hidden unless the player joins with ads on (client/ads.js) -->
+                        <div class="ad-slot" style="display:none;width:1050px;padding:4px 161px 2px 161px;box-sizing:border-box;background:#f7f7f7;border:1px solid #ddd;margin-top:4px;">
+                            <div id="ad-chat" style="width:728px;height:90px;"></div>
+                            <div style="font-size:10px;color:#888;text-align:right;margin-top:1px;">Ads help keep GeoScents free · you can turn them off when you join</div>
+                        </div>
                         <div style="display: inline-block">
                             <a class="github-button" href="https://github.com/mattfel1/geoscents" data-size="large" aria-label="Fork mattfel1/geoscents on GitHub">View on Github</a>
                             <script async defer src="https://buttons.github.io/buttons.js"></script>
                         </div>
-                        <div style="display: inline-block" margin-top="0">
-                            <!-- If you wanted to donate to support the game, please consider donating to one of the important causes in the lobby instead. -->
-                            If you want to help to keep this server running, please donate!
-                            <a target="_blank" href="https://paypal.me/mattfel1" style="background-color:#E6E6FA;color:#302F31;">Paypal</a>,
-                            <a target="_blank" href="https://account.venmo.com/u/mattfel1" style="background-color:#E6E6FA;color:#302F31;">Venmo</a>,
-                        </div>
+                        <a href="/resources/privacy.html" target="_blank" class="privacy-link">Privacy</a>
                     </td>
-                    <td padding="0">
+                    <td padding="0" style="vertical-align:top">
                         <div id="gamehist" style="overflow:auto;width:800px;height:300px;background:#f4fce0;border:1px dotted black;text-align:left">
+                        </div>
+                        <div class="ad-slot" style="display:none;width:800px;padding:4px 36px 2px 36px;box-sizing:border-box;background:#f7f7f7;border:1px solid #ddd;margin-top:4px;">
+                            <div id="ad-history" style="width:728px;height:90px;"></div>
+                            <div style="font-size:10px;color:#888;text-align:right;margin-top:1px;">Ads help keep GeoScents free · you can turn them off when you join</div>
                         </div>
                     </td>
                 </tr>
@@ -203,10 +211,50 @@
 
         </div>
     </div>
+    <!-- Donate popup (client/donate.js) -->
+    <div id="donate-popup" class="donate-overlay" style="display:none">
+        <div class="donate-box" role="dialog" aria-labelledby="donate-title">
+            <button type="button" class="donate-close" aria-label="Close">&times;</button>
+            <h2 id="donate-title">☕ Support GeoScents</h2>
+            <p>GeoScents costs about <b>$5 / month</b> to run. Ads and donations help it stay online!</p>
+            <p class="funding-meter funding-meter-big"></p>
+            <p class="donate-note"></p>
+            <h3>Supporter perks</h3>
+            <p>Every <b>$1</b> you donate = <b>1 month</b> of supporter perks:</p>
+            <ul>
+                <li>Your <span class="supporter-card" style="--c:#1F77B4;color:#1F77B4;">Player Card</span> turns shiny</li>
+                <li>A <b>shower of confetti</b> for everyone whenever you join a room
+                    <button type="button" class="rain-preview">Preview</button></li>
+            </ul>
+            <h3>How to get them</h3>
+            <p>When you donate, put your <b>PUBLIC hash</b> anywhere in your Ko-fi message (for example
+                <i>"abcd2fgh9k I love GeoScents!"</i>).<br>
+                <span class="hash-warning">Do NOT put your private hash in the message!!</span></p>
+            <p class="hash-known" style="display:none">Your public hash: <span class="supporter-code-wrap"></span>
+                <br><span class="hash-known-note"></span></p>
+            <p class="hash-private-known" style="display:none">Your private hash (your login, keep it secret, <b>not</b> for Ko-fi):
+                <span class="hash-private-wrap"></span><br><span class="donate-small">Your perks only show when you join by typing it in the name box, on any device.</span></p>
+            <p class="hash-reset-row" style="display:none"><a href="#" class="hash-reset">Not you? Look up a different hash</a></p>
+            <div class="hash-generate">
+                <p>Don't have a public hash, or need to look it up? <button type="button" class="hash-generate-btn">Look up / generate public hash</button></p>
+                <p class="hash-form" style="display:none">Your <b>private hash</b> (to look yours up), or a <b>name to play as</b> (to make a new pair):<br>
+                    <input type="text" class="hash-name" maxlength="14" size="15">
+                    <button type="button" class="hash-make">Go</button> <span class="hash-error"></span></p>
+            </div>
+            <div class="hash-result" style="display:none">
+                <p><b>Public hash:</b> <span class="hash-public"></span> &larr; put this in your Ko-fi message.</p>
+                <p><b>Private hash:</b> <span class="hash-private"></span> &larr; your secret login. <b>Don't put this one on
+                    Ko-fi. Save it somewhere!</b>
+                    Your perks only show when you join by typing it in the name box (on any device): you'll play as
+                    <b class="hash-as"></b> with your supporter card.</p>
+            </div>
+            <p style="text-align:center"><a class="kofi-button" href="https://ko-fi.com/geoscents" target="_blank" rel="noopener">Donate on Ko-fi</a></p>
+            <p class="supporter-status"></p>
+        </div>
+    </div>
     <script defer src="/bundle.js"></script>
     <script src="/socket.io/socket.io.js"></script>
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6780905379201491" crossorigin="anonymous"></script>
 </body>
 
 </html>

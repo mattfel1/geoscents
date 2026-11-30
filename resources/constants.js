@@ -54,6 +54,9 @@ module.exports = {
     REVEAL_DURATION_GRIND: 1.9,
     GUESS_STATE: 'guess',
     GUESS_DURATION: 10,
+    // Lag credit: a click gets back the time it lost in transit (the browser says how long after it saw the city it
+    // clicked), but never more than the player's measured round trip, and never more than this many seconds
+    MAX_LAG_CREDIT: 0.5,
     LATE_CLICK_GRACE: 0.5, // seconds a round stays open after the timer runs out, for clicks still in flight
     SETUP_STATE: 'setup',
     IDLE_STATE: 'idle',

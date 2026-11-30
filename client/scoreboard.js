@@ -113,7 +113,7 @@ class Scoreboard {
         };
     }
 
-    postScore(rank, name, color, score, wins, famerName, roundPoints, round) {
+    postScore(rank, name, color, score, wins, famerName, roundPoints, round, supporter) {
         const isYou = name.startsWith('*');
         const displayName = isYou ? name.slice(1) : name;
         if (isYou) {
@@ -139,6 +139,7 @@ class Scoreboard {
             borderRadius: '3px',
             margin: '2px 4px',
         });
+        if (supporter) row.addClass('supporter-row').css('--c', color); // shiny card in their colour (design.css)
 
         const mainLine = $('<div>').css({
             display: 'flex',
@@ -277,7 +278,8 @@ class Scoreboard {
             low: dict['recordLow' + i],
             count: dict['recordCount' + i] || 1,
             scores: dict['recordScores' + i] || [],
-            page: dict['recordPage' + i]
+            page: dict['recordPage' + i],
+            shiny: dict['recordShiny' + i] // the record holder is a supporter right now
         }));
 
         const header = $('<div>').css({
@@ -338,6 +340,7 @@ class Scoreboard {
             }
 
             card.append(left).append(right);
+            if (slot.shiny) card.addClass('supporter-row').css('--c', slot.color); // a supporter's record shimmers
             $('#leaderboard').append(card);
 
             // Click a slot holding several scores to list them all

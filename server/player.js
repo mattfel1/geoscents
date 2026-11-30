@@ -39,6 +39,8 @@ class Player {
         this.histCount = 0;
         this.perfect = false;
         this.clown = '';
+        this.supporter = 0; // supporter perks last until this time (ms), see server/funding.js
+        this.supporter_code = '';
 
 
         // Override values based on info map
@@ -55,6 +57,8 @@ class Player {
             this.grind = info['grind'];
             this.perfect = info['perfect'];
             this.clown = info['clown'];
+            this.supporter = info['supporter'] || 0;
+            this.supporter_code = info['supporter_code'] || '';
         }
     }
 

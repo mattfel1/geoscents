@@ -24,8 +24,8 @@ const IO_OPTIONS = {
 };
 
 if (process.env.LOCAL_DEV) {
-    PORT = 5000;
-    SPORT = 5443;
+    PORT = parseInt(process.env.LOCAL_PORT) || 5000; // LOCAL_PORT lets a second test server run alongside
+    SPORT = PORT + 443;
     useHttp = true;
     if (useHttp) {
         httpsServer = https.createServer(function(req, res) {
@@ -117,6 +117,8 @@ if (process.env.LOCAL_DEV) {
 const Room = require('./room.js')
 const CONSTANTS = require('../resources/constants.js');
 const helpers = require('../resources/helpers.js');
+const funding = require('./funding.js');
+funding.setOnChange(() => io.sockets.emit('funding', funding.status()));
 
 // Once the ports are open and the TLS key is read, stop being root, so a bug in the game can never read or change
 // anything outside what the game itself owns (/scratch). Only on a server where the 'geoscents' user exists
@@ -161,6 +163,32 @@ app.use(bodyParser.urlencoded({
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Handle post request to report growth error, from geoscents_stats on my local machine
+// Ko-fi calls this for every donation (Settings > More > API on ko-fi.com). Verified by the token in funding.js.
+app.post('/kofi', (req, res) => {
+    const result = funding.kofi(req.body);
+    if (!result.ok) {
+        helpers.log('Rejected Ko-fi webhook from ' + req.ip + ': ' + result.why);
+        return res.status(403).end();
+    }
+    res.status(200).end();
+    if (result.duplicate) return;
+    helpers.push('Ko-fi: $' + result.amount + (result.code ? ' from supporter ' + result.code : ' (no supporter code)') +
+        (result.leakedPrivate ? '. They pasted their PRIVATE hash in the message: hide that Ko-fi message and tell them' : ''));
+    io.sockets.emit('funding', funding.status());
+    if (!result.code) return;
+    // Thank them right away if they're playing
+    playerRooms.forEach((room, socketId) => {
+        const player = room.players.get(socketId);
+        if (!player || (player.supporter_code !== result.code && player.public_hash !== result.code)) return;
+        setSupporter(socketId, result.code);
+        const socket = room.clients.get(socketId);
+        if (!socket) return;
+        socket.emit('supporter thanks', result.amount, player.supporter);
+        supporterRain(room.roomName, room.exportPlayer(socket), socketId, true);
+        room.whisperMessage(socket, sysMsg("Your donation of $" + result.amount + " arrived. Thank you! \u2615 Your supporter card lasts until " + new Date(player.supporter).toDateString() + ".") + "<br>", () => {});
+    });
+});
+
 // Old feedback inbox (nothing on the site posts here any more). Logged, never echoed back (echoing it as HTML let a
 // link run scripts on geoscents.net), capped in size and rate-limited per IP so it can't be used to fill the disk.
 const feedbackPosts = new Map(); // ip -> [timestamps in the last hour]
@@ -277,6 +305,8 @@ app.use((err, req, res, next) => {
 
 // Load hall of fame stuff
 var famers = helpers.loadHallOfFame();
+funding.setFamers(famers);
+    funding.setFamers(famers);
 
 let [daily_region, daily_capital, daily_trivia] = Geography.calculateDaily();
 let daily_capital_map = daily_capital.replace(" Capitals", "");
@@ -352,8 +382,34 @@ const getPublicRoomsInfo = () => {
 let publicRoomCounter = 0;
 
 // Returns a colored name badge for use in chat messages
-const nameCard = (color, name) =>
+// A player's name as a coloured card; supporters' cards are gold (styled by .supporter-card in design.css)
+const nameCard = (color, name, gold) => gold ?
+    `<span class="supporter-card" style="--c:${color};color:${color};">${name}</span>` :
     `<span style="border:2px solid ${color};border-radius:4px;padding:1px 7px;font-weight:bold;font-size:13px;color:${color};margin-right:5px;white-space:nowrap;">${name}</span>`;
+// A supporter joining a room, or their donation arriving, showers the room with GeoScents globes for everyone in it:
+// a full shower in the lobby, a very light one in game rooms. At most every 5s per player; donations always.
+const lastRain = new Map();
+const supporterRain = (roomName, info, socketId, always) => {
+    if (!(info['supporter'] > Date.now()) || !rooms[roomName]) return;
+    // Every room change showers, but at most once every 5s per player so room-hopping can't spam it
+    if (!always && Date.now() - (lastRain.get(socketId) || 0) < 5 * 1000) return;
+    lastRain.set(socketId, Date.now());
+    if (lastRain.size > 5000) lastRain.clear();
+    const light = roomName !== CONSTANTS.LOBBY; // a full shower in the lobby, just a few globes in game rooms
+    rooms[roomName].clients.forEach((s) => s.emit('supporter rain', info['raw_name'] || info['name'], info['color'], light));
+};
+// Give a player supporter perks (or not) wherever they are. Only for players who logged in with a private hash (a hall
+// of famer's or a generated one, typed in the name box), and again when a donation for them arrives.
+const setSupporter = (socketId, publicCode) => {
+    const room = playerRooms.get(socketId);
+    const player = room && room.players.get(socketId);
+    if (!player || !publicCode) return null;
+    player.supporter_code = publicCode;
+    player.supporter = funding.supporterUntil(publicCode);
+    room.drawScorePanel();
+    return player;
+};
+const cardOf = (info, raw) => nameCard(info['color'], raw ? info['raw_name'] : info['name'], info['supporter'] > Date.now());
 
 const botCard = (name) =>
     `<span style="border:2px dotted #555;border-radius:4px;padding:1px 7px;font-weight:bold;font-size:13px;color:#555;margin-right:5px;white-space:nowrap;">${name}</span>`;
@@ -399,8 +455,8 @@ const WELCOME_MESSAGE1 = 'Try out some other geography games, <a href=https://st
     '[ <b>GREETING</b> ] Welcome to Geoscents, an online multiplayer world geography game! ' +
     'This is an attempt at recreating the similarly-named game from the mid 2000s, Geosense (geosense.net), which is no longer available. ' +
     '<br>If you have feedback, simply shout it directly into this chat box, starting with the word /feedback. ' +
-    'If you are enjoying this game, please share it with a friend!  You can donate to help keep the server ' +
-    'running using the buttons at the bottom of the page! You can also click on the ads to help pay for the server!';
+    'If you are enjoying this game, please share it with a friend!  You can help keep the server running with the ' +
+    'Donate button on the join screen.';
 const PRIVATE_MESSAGE = '<i>Welcome to a private room!  You can whisper your secret code to a friend by typing the command /whisper "username" in the chat box. ' +
     'You can use the command /hidden to see if your friend is hiding in another private game.</i><br>';
 
@@ -416,7 +472,7 @@ const announceConnection = (socket, text) => {
     const room = playerRooms.get(socket.id);
     if (!room.playerChoseName(socket)) return;
     const info = room.exportPlayer(socket);
-    io.sockets.emit("update messages", room.roomName, nameCard(info['color'], info['raw_name']) + sysMsg(text) + "<br>");
+    io.sockets.emit("update messages", room.roomName, cardOf(info, true) + sysMsg(text) + "<br>");
 };
 const announceLost = (socket) => {
     announcedLost.add(socket.id);
@@ -433,6 +489,21 @@ const announce = (text) => {
 }
 
 io.on('connection', (socket) => {
+    // Measure this player's round trip every few seconds (median of the last 5), to cap their lag credit (room.js)
+    socket.data.rtts = [];
+    const lagPing = () => {
+        const sent = Date.now();
+        socket.timeout(5000).emit('lag ping', (err) => {
+            if (err) return;
+            socket.data.rtts.push((Date.now() - sent) / 1000);
+            if (socket.data.rtts.length > 5) socket.data.rtts.shift();
+            const sorted = socket.data.rtts.slice().sort((a, b) => a - b);
+            socket.data.rtt = sorted[Math.floor(sorted.length / 2)];
+        });
+    };
+    lagPing();
+    const lagTimer = setInterval(lagPing, 5000);
+    socket.on('disconnect', () => clearInterval(lagTimer));
     console.log('a user connected:', socket.id);
     socket.emit('server version', SERVER_VERSION);
     let clientErrorCount = 0;
@@ -443,6 +514,7 @@ io.on('connection', (socket) => {
         if (typeof cb === 'function') cb();
     });
     famers = helpers.loadHallOfFame();
+    funding.setFamers(famers);
     rooms[CONSTANTS.LOBBY].hall_of_fame = famers;
     socket.on('newPlayer', () => {
         if (playerRooms.has(socket.id)) return;
@@ -517,7 +589,7 @@ io.on('connection', (socket) => {
             const info = room.exportPlayer(socket);
             const name = info['raw_name'];
             if (room.playerChoseName(socket)) {
-                var leave_msg = nameCard(info['color'], info['raw_name']) + sysMsg("has exited GeoScents!") + "<br>";
+                var leave_msg = cardOf(info, true) + sysMsg("has exited GeoScents!") + "<br>";
                 io.sockets.emit("update messages", room.roomName, leave_msg);
             }
             // Transfer host before removing player so clients Map is still intact
@@ -583,7 +655,15 @@ io.on('connection', (socket) => {
             return
         }
 
+        // A generated supporter hash typed as the name logs in as the name chosen with it
+        const supporterLogin = funding.byPrivate(name);
+        if (supporterLogin) name = supporterLogin.name;
+
         if (rooms[CONSTANTS.LOBBY].hasPlayer(socket)) {
+            // The public hash is announced to everyone, so look it up from the private one rather than trusting the page
+            const famer = (typeof famerhash === 'string' && famerhash) ? famers.get(famerhash) : null;
+            famerpublichash = famer ? famer.public_hash : '';
+            if (!famer) famerhash = '';
             var badname = helpers.filterName(name);
             var bad_msg = ""
             if (badname) {
@@ -635,14 +715,30 @@ io.on('connection', (socket) => {
 
             // If player has flair now, then use the name they chose during flair selection instead of their secret hash
             rooms[CONSTANTS.LOBBY].renamePlayer(socket, name, color, logger, famerhash, famerpublichash, flair, grind, perfect, clown);
+            // Logged in with a private hash (a famer's or a generated pair's): that's the account, so perks apply
+            const supporterCode = famerpublichash || (supporterLogin && supporterLogin.publicCode);
+            if (supporterCode) {
+                setSupporter(socket.id, supporterCode);
+                const expired = funding.takeExpiryNotice(supporterCode);
+                supporterRain(CONSTANTS.LOBBY, rooms[CONSTANTS.LOBBY].exportPlayer(socket), socket.id);
+                // Tell them how long their shimmer has left
+                const until = funding.supporterUntil(supporterCode);
+                if (until > Date.now()) {
+                    const days = Math.ceil((until - Date.now()) / (24 * 60 * 60 * 1000));
+                    const left = days >= 60 ? Math.round(days / 30.44) + ' more months' : days === 1 ? '1 more day' : days + ' more days';
+                    const date = new Date(until).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+                    rooms[CONSTANTS.LOBBY].whisperMessage(socket, sysMsg("\u2728 Your supporter shimmer lasts " + left + " (until " + date + "). Thank you for supporting GeoScents!") + "<br>", () => {});
+                }
+                if (expired) rooms[CONSTANTS.LOBBY].whisperMessage(socket, sysMsg("Your supporter perks ran out on " + new Date(expired).toDateString() + ". Thank you so much for helping keep GeoScents running! \u2615") + "<br>", () => {});
+            }
             const info = rooms[CONSTANTS.LOBBY].exportPlayer(socket)
-            var join_msg = nameCard(info['color'], info['name']) + sysMsg("has entered the lobby! " + bad_msg) + "<br>";
+            var join_msg = cardOf(info) + sysMsg("has entered the lobby! " + bad_msg) + "<br>";
             emitToRoomExcept(CONSTANTS.LOBBY, socket, join_msg);
             if (famerpublichash != "") {
                 var perfect_msg = ''
                 if (perfect)
                     perfect_msg = ' WHO ACHIEVED A PERFECT SCORE ON ' + flair;
-                var join_msg = nameCard(info['color'], info['name']) + sysMsg("is a hall of famer " + perfect_msg + " (with public hash " + famerpublichash + ")! " + bad_msg) + "<br>";
+                var join_msg = cardOf(info) + sysMsg("is a hall of famer " + perfect_msg + " (with public hash " + famerpublichash + ")! " + bad_msg) + "<br>";
                 emitToRoomExcept(CONSTANTS.LOBBY, socket, join_msg);
                 // The famer sees it too, so they know their own public hash
                 socket.emit("update messages", CONSTANTS.LOBBY, join_msg);
@@ -673,6 +769,49 @@ io.on('connection', (socket) => {
         }
         callback()
     });
+    // --- Donations and supporter perks (server/funding.js) ---
+    socket.emit('funding', funding.status());
+    // The public hash the donate popup should show, if this player has one (a famer's, or a generated pair's)
+    socket.on('supporter code', (cb) => {
+        if (typeof cb !== 'function') return;
+        const room = playerRooms.get(socket.id);
+        const player = room && room.players.get(socket.id);
+        const code = player && (player.public_hash || player.supporter_code);
+        cb(code ? { publicCode: code, famer: !!player.public_hash, until: funding.supporterUntil(code), name: funding.ownerOfPublic(code) } : null);
+    });
+    // Make a new private/public hash pair for someone without one. The private hash logs them in as `name` when typed
+    // into the name box (see playerJoin), like a hall of famer's.
+    let generated = 0;
+    socket.on('supporter generate', (name, confirmed, cb) => {
+        if (typeof cb !== 'function') return;
+        name = typeof name === 'string' ? name.trim() : '';
+        // They typed their private hash: they already have a pair, so give back its public half instead
+        const existing = funding.publicFor(name);
+        if (existing) {
+            return cb({ existing: existing, privateCode: name, until: funding.supporterUntil(existing), name: funding.ownerOfPublic(existing) });
+        }
+        // Someone's public hash: just say whose it is
+        const owner = funding.ownerOfPublic(name);
+        if (owner) return cb({ publicOf: owner, publicCode: name });
+        // Looks like a hash (10 lowercase letters and digits, with a digit) but isn't one we know. It might be a typo,
+        // or a name that just looks like one, so ask before making a pair named after it.
+        if (/^(?=.*[0-9])[a-z0-9]{10}$/.test(name) && confirmed !== true)
+            return cb({ confirm: 'We don\'t recognize that hash. If it\'s a name you want to play as, click Go again to make a new pair.' });
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9 ?!]+[a-zA-Z0-9]$/.test(name) || name.length > 14 || helpers.filterName(name))
+            return cb({ error: 'Pick a name of 3 to 14 letters or numbers first.' });
+        if (generated++ >= 3) return cb({ error: 'Too many new hashes from this page. Reload to try again.' });
+        const pair = funding.issueCode(name);
+        cb(pair);
+    });
+    // Look up the public hash for a private one (for the donate popup). Only a lookup: perks come from logging in with
+    // the private hash in the name box (see playerJoin), since the private hash is the account.
+    socket.on('supporter login', (privateCode, cb) => {
+        if (typeof cb !== 'function') return;
+        const publicCode = funding.publicFor(privateCode);
+        if (!publicCode) return cb({ ok: false });
+        cb({ ok: true, publicCode, until: funding.supporterUntil(publicCode), name: funding.ownerOfPublic(publicCode) });
+    });
+
     socket.on('drawCommand', (text) => {
         if (playerRooms.has(socket.id)) {
             const room = playerRooms.get(socket.id);
@@ -728,7 +867,7 @@ io.on('connection', (socket) => {
             }
             if (room.hasJoe) {
                 const bot_msg = sysMsg(CONSTANTS.KILL_MSGS[Math.floor(Math.random() * CONSTANTS.KILL_MSGS.length)]
-                    .replace('PLAYER', nameCard(info['color'], info['name']))
+                    .replace('PLAYER', cardOf(info))
                     .replace('BOT', botCard(room.joe.name))) + "<br>";
                 io.sockets.emit("update messages", room.roomName, bot_msg);
                 helpers.log("Player " + socket.handshake.address + " " + info['name'] + " has killed joe in " + room.roomName);
@@ -741,7 +880,7 @@ io.on('connection', (socket) => {
                 }
                 room.createJoe(botname);
                 const bot_msg = sysMsg(CONSTANTS.BIRTH_MSGS[Math.floor(Math.random() * CONSTANTS.BIRTH_MSGS.length)]
-                    .replace('PLAYER', nameCard(info['color'], info['name']))
+                    .replace('PLAYER', cardOf(info))
                     .replace('BOT', botCard(room.joe.name))) + "<br>";
                 io.sockets.emit("update messages", room.roomName, bot_msg);
             }
@@ -771,7 +910,7 @@ io.on('connection', (socket) => {
             const originRoomName = room.roomName;
             var info = rooms[originRoomName].exportPlayer(socket);
             info['moved'] = true;
-            var leave_msg = nameCard(info['color'], info['name']) + sysMsg("has left " + originRoomName + " and joined " + citysrc + "!") + "<br>";
+            var leave_msg = cardOf(info) + sysMsg("has left " + originRoomName + " and joined " + citysrc + "!") + "<br>";
             io.sockets.emit("update messages", originRoomName, leave_msg)
             if (rooms[originRoomName].isPrivate || rooms[originRoomName].isPublic) {
                 const newHostId = rooms[originRoomName].transferHostIfNeeded(socket.id);
@@ -789,13 +928,15 @@ io.on('connection', (socket) => {
             // Update hall of fame
             if (roomName === CONSTANTS.LOBBY) {
                 famers = helpers.loadHallOfFame();
+    funding.setFamers(famers);
                 rooms[CONSTANTS.LOBBY].hall_of_fame = famers;
             }
             socket.emit('moved to', map, roomName, citysrc, rooms[citysrc].state);
             rooms[roomName].addPlayer(socket, info);
             playerRooms.set(socket.id, rooms[roomName]);
-            var join_msg = nameCard(info['color'], info['name']) + sysMsg("has joined " + roomName + "!") + "<br>";
+            var join_msg = cardOf(info) + sysMsg("has joined " + roomName + "!") + "<br>";
             emitToRoomExcept(roomName, socket, join_msg);
+            supporterRain(roomName, info, socket.id);
             io.sockets.emit('update counts', getHist());
             io.sockets.emit('update public rooms', getPublicRoomsInfo());
             rooms[roomName].joeMessage();
@@ -857,7 +998,7 @@ io.on('connection', (socket) => {
         } while (rooms['public_' + (publicRoomCounter % 100)] && attempts < 100);
         const roomId = 'public_' + (publicRoomCounter % 100);
         const map = askcitysrc.replace(" Capitals", "");
-        var leave_msg = nameCard(info['color'], info['name']) + sysMsg("has left " + originRoomName + " and created a public room!") + "<br>";
+        var leave_msg = cardOf(info) + sysMsg("has left " + originRoomName + " and created a public room!") + "<br>";
         io.sockets.emit("update messages", originRoomName, leave_msg);
         // Host transfer from origin if needed
         if (rooms[originRoomName].isPrivate || rooms[originRoomName].isPublic) {
@@ -871,9 +1012,10 @@ io.on('connection', (socket) => {
         rooms[roomId] = new Room(map, roomId, askcitysrc);
         rooms[roomId].hostSocketId = socket.id;
         rooms[roomId].roomLabel = sanitizedLabel;
-        var join_msg = nameCard(info['color'], info['name']) + sysMsg("has created a public room: <b>" + askcitysrc + "</b>!") + "<br>";
+        var join_msg = cardOf(info) + sysMsg("has created a public room: <b>" + askcitysrc + "</b>!") + "<br>";
         emitToRoomExcept(CONSTANTS.LOBBY, socket, join_msg);
         movePlayerToRoom(info, originRoomName, rooms[roomId]);
+        supporterRain(roomId, info, socket.id);
         rooms[roomId].whisperMessage(socket, "<i>You created this public room and are the host.</i><br>", () => {});
         if (Geography.hasLeader(askcitysrc)) rooms[roomId].whisperMessage(socket, "<i><b>" + MAPS[askcitysrc]["greeting"] + "</b> to the <b>" + askcitysrc + "</b> map!</i><br>", () => {});
         helpers.log("Player " + socket.handshake.address + " " + info['name'] + " created public room " + roomId);
@@ -891,7 +1033,7 @@ io.on('connection', (socket) => {
         if (originRoomName === roomId) return; // already in this room
         var info = rooms[originRoomName].exportPlayer(socket);
         info['moved'] = true;
-        var leave_msg = nameCard(info['color'], info['name']) + sysMsg("has left " + originRoomName + " and joined a public room!") + "<br>";
+        var leave_msg = cardOf(info) + sysMsg("has left " + originRoomName + " and joined a public room!") + "<br>";
         io.sockets.emit("update messages", originRoomName, leave_msg);
         if (rooms[originRoomName].isPrivate || rooms[originRoomName].isPublic) {
             const newHostId = rooms[originRoomName].transferHostIfNeeded(socket.id);
@@ -903,9 +1045,10 @@ io.on('connection', (socket) => {
         }
         const destRoom = rooms[roomId];
         const hostPlayer = destRoom.players.get(destRoom.hostSocketId);
-        var join_msg = nameCard(info['color'], info['name']) + sysMsg("has joined the public room: <b>" + destRoom.citysrc + "</b>!") + "<br>";
+        var join_msg = cardOf(info) + sysMsg("has joined the public room: <b>" + destRoom.citysrc + "</b>!") + "<br>";
         emitToRoomExcept(CONSTANTS.LOBBY, socket, join_msg);
         movePlayerToRoom(info, originRoomName, destRoom);
+        supporterRain(roomId, info, socket.id);
         rooms[roomId].whisperMessage(socket, "<i><b>" + (hostPlayer ? hostPlayer.name : '???') + "</b> is the room host.</i><br>", () => {});
         if (Geography.hasLeader(destRoom.citysrc)) rooms[roomId].whisperMessage(socket, "<i><b>" + MAPS[destRoom.citysrc]["greeting"] + "</b> to the <b>" + destRoom.citysrc + "</b> map!</i><br>", () => {});
         helpers.log("Player " + socket.handshake.address + " " + info['name'] + " joined public room " + roomId);
@@ -931,7 +1074,7 @@ io.on('connection', (socket) => {
         room.citysrc = askcitysrc;
         room.recordKey = askcitysrc;
         room.reset();
-        const msg = nameCard(info['color'], info['raw_name']) + sysMsg("changed the map to <b>" + askcitysrc + "</b>!") + "<br>";
+        const msg = cardOf(info, true) + sysMsg("changed the map to <b>" + askcitysrc + "</b>!") + "<br>";
         room.clients.forEach((s) => s.emit('update messages', room.roomName, msg));
         room.clients.forEach((s) => s.emit('moved to', map, room.roomName, askcitysrc, room.state));
         io.sockets.emit('update public rooms', getPublicRoomsInfo());
@@ -991,7 +1134,7 @@ io.on('connection', (socket) => {
                     room.whisperMessage(socket, "<b>Only the room host (<font color='" + hostColor + "'>" + hostName + "</font>) can change the map.</b><br>", () => {});
                     return;
                 }
-                var leave_msg = nameCard(info['color'], info['raw_name']) + sysMsg("has changed the map to " + askcitysrc + "!") + "<br>";
+                var leave_msg = cardOf(info, true) + sysMsg("has changed the map to " + askcitysrc + "!") + "<br>";
                 io.sockets.emit("update messages", originRoomName, leave_msg);
                 let citysrc = askcitysrc;
                 if (Geography.hasLeader(citysrc)) rooms[dest].whisperMessage(socket, "<i><b>" + MAPS[citysrc]["greeting"] + "</b>! This is the <b>" + citysrc + "</b> map!</i><br>", function() {});
@@ -1004,7 +1147,7 @@ io.on('connection', (socket) => {
             } else {
                 // Handle join room
                 console.log('making private room ' + dest)
-                var leave_msg = nameCard(info['color'], info['name']) + sysMsg("has left " + originRoomName + " and joined a private room!") + "<br>";
+                var leave_msg = cardOf(info) + sysMsg("has left " + originRoomName + " and joined a private room!") + "<br>";
                 io.sockets.emit("update messages", originRoomName, leave_msg)
                 // Transfer host before removing player from origin room
                 if (rooms[originRoomName].isPrivate || rooms[originRoomName].isPublic) {
@@ -1044,8 +1187,9 @@ io.on('connection', (socket) => {
                     const hostName = hostPlayer ? hostPlayer.name : '???';
                     rooms[dest].whisperMessage(socket, "<i><b>" + hostName + "</b> is the room host and controls the map.</i><br>", () => {});
                 }
-                var join_msg = nameCard(info['color'], info['raw_name']) + sysMsg("has joined " + dest + "!") + "<br>";
-                emitToRoomExcept(dest, socket, join_msg);;
+                var join_msg = cardOf(info, true) + sysMsg("has joined " + dest + "!") + "<br>";
+                emitToRoomExcept(dest, socket, join_msg);
+                supporterRain(dest, info, socket.id);
                 io.sockets.emit('update counts', getHist());
                 io.sockets.emit('update public rooms', getPublicRoomsInfo());
                 helpers.log("Player " + socket.handshake.address + " " + info['raw_name'] + " moved to room " + dest);

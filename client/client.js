@@ -8,6 +8,8 @@ const Scoreboard = require('./scoreboard.js');
 const Commands = require('./commands.js');
 const Sounds = require('./sounds.js');
 const Popup = require('./popup.js');
+const ads = require('./ads.js');
+const Donate = require('./donate.js');
 const CustomPopup = require('./custompopup.js');
 const FamerPopup = require('./famerpopup.js');
 const HelpPopup = require('./helppopup.js');
@@ -477,6 +479,7 @@ $(document).ready(function() {
         const backTo = room && !room.startsWith('private') && !room.startsWith('public') ? room : CONSTANTS.LOBBY;
         socket.emit('newPlayer'); // puts us in the lobby on the server
         if (lastJoin) socket.emit('playerJoin', ...lastJoin, () => {
+            donate.afterJoin();
             if (backTo !== CONSTANTS.LOBBY) socket.emit('moveTo', backTo);
             else if (room !== CONSTANTS.LOBBY) onMovedTo(CONSTANTS.LOBBY, CONSTANTS.LOBBY, CONSTANTS.LOBBY, CONSTANTS.LOBBY_STATE);
         });
@@ -509,6 +512,8 @@ $(document).ready(function() {
     /**** POPUP *****/
     // Make player choose name
     const popup = new Popup(socket);
+    const donate = new Donate(socket);
+    popup.afterJoin = () => donate.afterJoin();
     popup.showPopup();
 
     // If this page load came from the reconnect reload above, skip the name popup and rejoin as before.
@@ -523,7 +528,9 @@ $(document).ready(function() {
     if (rejoin && lastJoin && Date.now() - rejoin.time < 60 * 1000) {
         popup.choseName = true;
         popup.closePopup();
+        ads.start(ads.wanted());
         socket.emit('playerJoin', ...lastJoin, () => {
+            donate.afterJoin();
             const room = rejoin.room;
             if (room && room !== CONSTANTS.LOBBY && !room.startsWith('private') && !room.startsWith('public'))
                 socket.emit('moveTo', room);
@@ -565,9 +572,9 @@ $(document).ready(function() {
             color = ownClick.color;
         drawOnMap(() => map.drawPoint(dot, color, CONSTANTS.BUBBLE_RADIUS * 2));
     };
-    socket.on('post score', (rank, name, color, score, wins, famerName, roundPoints, round) => {
+    socket.on('post score', (rank, name, color, score, wins, famerName, roundPoints, round, supporter) => {
         if (name.startsWith('*')) ownClick.color = color; // '*' marks your own entry
-        scoreboard.postScore(rank, name, color, score, wins, famerName, roundPoints, round)
+        scoreboard.postScore(rank, name, color, score, wins, famerName, roundPoints, round, supporter)
     });
     socket.on('post pending', (count) => {
         scoreboard.postPending(count);
@@ -688,6 +695,11 @@ $(document).ready(function() {
         else if (time === CONSTANTS.BEGIN_GAME_DURATION_GRIND && allgrind) sounds.playGrindGameBeginSound();
     });
     socket.on('draw guess city', (city, capital, iso2, round) => {
+        // Stopwatch for lag credit: when this page saw the city (once per round, in case the city is redrawn)
+        if (!ownClick.guessing || ownClick.round !== round) {
+            ownClick.seenAt = performance.now();
+            ownClick.round = round;
+        }
         ownClick.guessing = true;
         ownClick.drawn = null;
         ownClick.skipEcho = false;
@@ -917,6 +929,7 @@ $(document).ready(function() {
     });
     // Also called directly by rejoinInPlace to put this page back in the lobby
     onMovedTo = (mapName, roomName, roomCitysrc, roomState) => {
+        ads.refresh();
         ownClick.guessing = false;
         scoreboard.currentRound = -1;
         myMap = mapName;
@@ -990,6 +1003,12 @@ $(document).ready(function() {
         playerClick.touchDown = false;
         playerClick.clickEvent = false;
     };
+    // Seconds between this page showing the city and the click (the server credits back time lost to lag, capped)
+    const clickElapsed = () => ownClick.guessing && ownClick.seenAt ? (performance.now() - ownClick.seenAt) / 1000 : null;
+    // The server measures our round trip with these to cap the lag credit
+    socket.on('lag ping', (cb) => {
+        if (typeof cb === 'function') cb();
+    });
     const mouseDownHandler = (evt) => {
         playerClick.mouseDown = true
         playerClick.clickEvent = true;
@@ -1001,13 +1020,13 @@ $(document).ready(function() {
         drawOwnClick(playerClick.cursorX, playerClick.cursorY, playerClick.downCount);
         // Send right away (a copy, so mouseup can't change it). Waiting for the next tick of the loop above lost quick
         // clicks: mouseup clears clickEvent, so a click released within ~33ms, or while the page was busy, never went out.
-        socket.emit('playerClick', Object.assign({}, playerClick));
+        socket.emit('playerClick', Object.assign({ elapsed: clickElapsed() }, playerClick));
         playerClick.clickEvent = false;
     };
     const touchUpHandler = (e) => {
         drawOwnClick(playerClick.cursorX, playerClick.cursorY, playerClick.downCount);
         playerClick.clickEvent = true;
-        socket.emit('playerClick', playerClick);
+        socket.emit('playerClick', Object.assign({ elapsed: clickElapsed() }, playerClick));
         playerClick.downCount = 0;
         playerClick.mouseDown = false;
         playerClick.touchDown = false;

@@ -8,11 +8,15 @@ const Geography = require('./geography.js');
 const Player = require('./player.js');
 const records = require('./records.js');
 const crowd = require('./crowd.js');
+const funding = require('./funding.js');
+const activeSupporter = (code) => funding.supporterUntil(code) > Date.now();
 const helpers = require('../resources/helpers.js');
 const fs = require('fs')
 const fetch = require("node-fetch");
 
-const nameCard = (color, name) =>
+// Supporters' cards are gold (styled by .supporter-card in design.css)
+const nameCard = (color, name, gold) => gold ?
+    `<span class="supporter-card" style="--c:${color};color:${color};">${name}</span>` :
     `<span style="border:2px solid ${color};border-radius:4px;padding:1px 7px;font-weight:bold;font-size:13px;color:${color};margin-right:5px;white-space:nowrap;">${name}</span>`;
 
 const botCard = (name) =>
@@ -119,15 +123,15 @@ class Room {
     }
     joeGood(socket) {
         const info = this.exportPlayer(socket);
-        this.distributeJoeMessage(`Aww, thanks, ${nameCard(info['color'], info['name'])}!  :D`);
+        this.distributeJoeMessage(`Aww, thanks, ${nameCard(info['color'], info['name'], info['supporter'] > Date.now())}!  :D`);
     }
     joeBad(socket) {
         const info = this.exportPlayer(socket);
-        this.distributeJoeMessage(`Oh no, sorry for being a bad bot, ${nameCard(info['color'], info['name'])}!  D:`);
+        this.distributeJoeMessage(`Oh no, sorry for being a bad bot, ${nameCard(info['color'], info['name'], info['supporter'] > Date.now())}!  D:`);
     }
     joeGG(socket) {
         const info = this.exportPlayer(socket);
-        this.distributeJoeMessage(`Good game, ${nameCard(info['color'], info['name'])}!  You did well!`);
+        this.distributeJoeMessage(`Good game, ${nameCard(info['color'], info['name'], info['supporter'] > Date.now())}!  You did well!`);
     }
     joeYeet(socket) {
         this.distributeJoeMessage("YEEEEEET!");
@@ -279,6 +283,8 @@ class Room {
         var oldGrind = false;
         var oldPerfect = false;
         var oldClown = '';
+        var oldSupporter = 0;
+        var oldSupporterCode = '';
         if (this.players.has(socket.id)) {
             oldColor = this.players.get(socket.id).color
             oldLogger = this.players.get(socket.id).logger;
@@ -292,6 +298,8 @@ class Room {
             oldGrind = this.players.get(socket.id).grind;
             oldPerfect = this.players.get(socket.id).perfect;
             oldClown = this.players.get(socket.id).clown;
+            oldSupporter = this.players.get(socket.id).supporter;
+            oldSupporterCode = this.players.get(socket.id).supporter_code;
         }
         const info = {
             'color': oldColor,
@@ -305,7 +313,9 @@ class Room {
             'grind': oldGrind,
             'optOut': oldOptOut,
             'perfect': oldPerfect,
-            'clown': oldClown
+            'clown': oldClown,
+            'supporter': oldSupporter,
+            'supporter_code': oldSupporterCode
         }
         return info;
     }
@@ -401,7 +411,18 @@ class Room {
                     player.row = playerClick.cursorY;
                     player.col = playerClick.cursorX;
                     // console.log("player clicked at time " + this.timer)
-                    player.clickedAt = Math.max(this.timer, 0); // late clicks (see LATE_CLICK_GRACE) count as at the buzzer
+                    // Lag credit: give back the time the click spent in transit. The page says how long after seeing the
+                    // city it clicked; trust it only up to the round trip we measured ourselves, and MAX_LAG_CREDIT.
+                    let credit = 0;
+                    if (socket != this.joe.id && typeof playerClick.elapsed === 'number' && isFinite(playerClick.elapsed) && playerClick.elapsed >= 0) {
+                        const serverElapsed = CONSTANTS.GUESS_DURATION - this.timer;
+                        const cap = Math.min(CONSTANTS.MAX_LAG_CREDIT, (socket.data && socket.data.rtt || 0) + 0.03);
+                        credit = Math.max(0, Math.min(cap, serverElapsed - playerClick.elapsed));
+                    }
+                    player.lagCredit = credit;
+                    // late clicks (see LATE_CLICK_GRACE) count as at the buzzer
+                    player.clickedAt = Math.min(CONSTANTS.GUESS_DURATION, Math.max(this.timer + credit, 0));
+                    if (credit > 0) helpers.log('lag credit ' + credit.toFixed(2) + 's (rtt ' + ((socket.data && socket.data.rtt) || 0).toFixed(2) + 's) for ' + player.name + ' in ' + this.roomName);
                     const geo = Geography.pixelToGeo(this.map, player.row, player.col);
                     player.lat = geo['lat'];
                     player.lon = geo['lng'];
@@ -517,7 +538,7 @@ class Room {
             let categories = [];
             const place = (dict, label) => {
                 if (!(player.score > 0)) return dict;
-                const result = records.addScore(dict, player.score, player.getFlairedName(), player.name, player.color);
+                const result = records.addScore(dict, player.score, player.getFlairedName(), player.name, player.color, player.supporter_code);
                 if (result.placed) categories.push("<b>" + label + "</b>");
                 return result.board;
             };
@@ -553,10 +574,10 @@ class Room {
 
     printScoresWithSelf(socket, socketId) {
         if (this.map !== CONSTANTS.LOBBY) {
-            socket.emit('post group', 'Yearly Records:', records.forClient(this.allRecord, helpers.famerPage));
-            socket.emit('post group', 'Monthly Records:', records.forClient(this.monthRecord, helpers.famerPage));
-            socket.emit('post group', 'Weekly Records:', records.forClient(this.weekRecord, helpers.famerPage));
-            socket.emit('post group', 'Daily Records:', records.forClient(this.dayRecord, helpers.famerPage));
+            socket.emit('post group', 'Yearly Records:', records.forClient(this.allRecord, helpers.famerPage, activeSupporter));
+            socket.emit('post group', 'Monthly Records:', records.forClient(this.monthRecord, helpers.famerPage, activeSupporter));
+            socket.emit('post group', 'Weekly Records:', records.forClient(this.weekRecord, helpers.famerPage, activeSupporter));
+            socket.emit('post group', 'Daily Records:', records.forClient(this.dayRecord, helpers.famerPage, activeSupporter));
             socket.emit('post score title', this.citysrc);
         } else {
             socket.emit('post lobby', helpers.hallJsonToBoard(this.hall_of_fame));
@@ -568,7 +589,7 @@ class Room {
             if (player.id === socketId) {
                 you = '*';
             }
-            if (player.choseName) socket.emit('post score', player.rank, you + player.getName(), player.color, player.score, player.wins, player.flair ? player.name : '', player.lastRoundPoints, round);
+            if (player.choseName) socket.emit('post score', player.rank, you + player.getName(), player.color, player.score, player.wins, player.flair ? player.name : '', player.lastRoundPoints, round, player.supporter > Date.now());
         })
         // Connected but still on the name popup (not counting this viewer, who can see their own popup)
         const pending = Array.from(this.players.values()).filter(p => !p.choseName && p.id !== socketId).length;
@@ -1111,9 +1132,10 @@ class Room {
         }
     }
 
-    _emitChat(name, color, msg) {
+    _emitChat(name, color, msg, gold) {
         const room = this.roomName;
-        const badge = `<span style="border:2px solid ${color};border-radius:4px;padding:1px 7px;font-weight:bold;font-size:13px;color:${color};margin-right:5px;white-space:nowrap;">${name}</span>`;
+        const badge = gold ? nameCard(color, name, true) :
+            `<span style="border:2px solid ${color};border-radius:4px;padding:1px 7px;font-weight:bold;font-size:13px;color:${color};margin-right:5px;white-space:nowrap;">${name}</span>`;
         const roomBadge = `<span style="background:#f0f0f0;border-radius:3px;padding:1px 5px;font-size:11px;color:#666;margin-right:4px;">${room}</span>`;
         const sent_msg = roomBadge + badge + msg + "<br>";
         this.clients.forEach((socket) => socket.emit("update messages", room, sent_msg));
@@ -1125,7 +1147,7 @@ class Room {
             this.players.get(senderSocket.id).consecutiveRoundsInactive = 0;
         }
         const info = this.exportPlayer(senderSocket);
-        this._emitChat(info['name'], info['color'], new_sent_msg);
+        this._emitChat(info['name'], info['color'], new_sent_msg, info['supporter'] > Date.now());
         cb();
     };
 
@@ -1193,7 +1215,7 @@ class Room {
         const isBot = player.name.startsWith('Average ');
         this.clients.forEach((socket, id) => {
             const name = (player.id === id ? '\u25B6 ' : '') + player.name;
-            const card = isBot ? botCard(name) : nameCard(player.color, name);
+            const card = isBot ? botCard(name) : nameCard(player.color, name, player.supporter > Date.now());
             socket.emit('add history', room, '<div style="white-space:nowrap;margin:3px 0 3px 8px;">' + card + score + '</div>');
         });
     }

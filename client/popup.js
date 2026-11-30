@@ -1,4 +1,5 @@
 const CONSTANTS = require('../resources/constants.js');
+const ads = require('./ads.js');
 
 class Popup {
     constructor(socket) {
@@ -9,6 +10,7 @@ class Popup {
 
     join(info, cb) {
         this.choseName = true;
+        ads.start($('#show_ads').is(':checked'));
         var was_grind = localStorage.getItem("grind");
         if (was_grind === "true") was_grind = true
         else was_grind = false
@@ -18,7 +20,10 @@ class Popup {
         try {
             sessionStorage.setItem("last_join", JSON.stringify(args));
         } catch (e) {}
-        this.socket.emit('playerJoin', ...args, cb);
+        this.socket.emit('playerJoin', ...args, () => {
+            if (this.afterJoin) this.afterJoin();
+            if (cb) cb();
+        });
     }
     getChoseName() {
         return this.choseName;
@@ -41,6 +46,7 @@ class Popup {
 
         var name = localStorage.getItem("selected_name");
         if (name !== null) $('#selected_name').val(name);
+        $('#show_ads').prop('checked', ads.wanted());
         var color = localStorage.getItem("selected_color");
         if (color !== null) {
             var radios = document.getElementById("selected_color");
