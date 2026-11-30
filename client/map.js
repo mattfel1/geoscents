@@ -317,6 +317,42 @@ class MapPanel {
             'row': dest_row
         }
     }
+    // At the reveal: where past players clicked for this city, and what share of them you beat. The glow is drawn
+    // before this round's dots (so they sit on top) and blended with multiply, which tints the land but never lightens
+    // a border line, so the map stays readable. points is a flat [col, row, col, row, ...] sample.
+    drawCrowd(points, beat, answer) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        for (let i = 0; i + 1 < points.length; i += 2) {
+            const x = points[i],
+                y = points[i + 1];
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, 14);
+            glow.addColorStop(0, 'rgba(255, 110, 0, 0.14)');
+            glow.addColorStop(1, 'rgba(255, 110, 0, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(x - 14, y - 14, 28, 28);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        const text = 'Closer than ' + beat + '% of players';
+        ctx.font = 'bold 18px Arial';
+        const width = ctx.measureText(text).width + 24;
+        const x = (CONSTANTS.MAP_WIDTH - width) / 2;
+        // Top centre, unless the answer is under it: then bottom centre
+        let y = 62;
+        if (answer && answer.col > x - 40 && answer.col < x + width + 40 && answer.row < y + 30 + 40) y = CONSTANTS.MAP_HEIGHT - 60;
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, width, 30, 8);
+        else ctx.rect(x, y, width, 30);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#c05a00';
+        ctx.fillText(text, x + 12, y + 21);
+        ctx.restore();
+    }
+
     drawPhoto(coords, link) {
         var img = new Image;
         let ctx = this.ctx;

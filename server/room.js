@@ -7,6 +7,7 @@ const CONSTANTS = require('../resources/constants.js');
 const Geography = require('./geography.js');
 const Player = require('./player.js');
 const records = require('./records.js');
+const crowd = require('./crowd.js');
 const helpers = require('../resources/helpers.js');
 const fs = require('fs')
 const fetch = require("node-fetch");
@@ -611,6 +612,7 @@ class Room {
         let playersToScore = Array.from(this.players.values());
         if (this.hasJoe)
             playersToScore.push(this.joe);
+        const cityKey = Geography.stringifyTarget(this.target, this.citysrc).string;
         Array.from(playersToScore).forEach(function(player) {
             const merc = Geography.geoToPixel(map, parseFloat(target['lat']), parseFloat(target['lng']));
             player.geoError = Geography.calcGeoDist(player.lat, player.lon, parseFloat(target['lat']), parseFloat(target['lng']));
@@ -636,6 +638,9 @@ class Room {
             let dist_str = ("Error (" + error_unit + "): <b>" + dist.toString() + "</b>").padEnd(26).replace(/\s/g, "&nbsp;");
             let time_str = ("Seconds Remaining: <b>" + clicktime.toString() + "</b>").padEnd(34).replace(/\s/g, "&nbsp;");
             let playerScoreLine = points_str + dist_str + time_str
+            // Same "closer than X% of past players" as the reveal label (left out if there's no crowd data)
+            const seen = crowd.reveal(map, cityKey, player.geoError);
+            if (seen) playerScoreLine += "Closer than <b>" + seen.beat + "%</b>";
             if (player.geoError === 999999) {
                 playerScoreLine = " (Did not guess)";
             }
@@ -865,6 +870,15 @@ class Room {
             if (thisTarget['minorcapital']) capital = "(† MINOR CAPITAL)";
             socket.emit('fresh map', map);
             socket.emit('draw reveal city', citystring, capital, iso2, round);
+            // Where past players clicked for this city (drawn under this round's dots) and the share you beat
+            const player = this.players.get(socket.id);
+            const distance = player && player.clicked && player.geoError < 999999 ? player.geoError : null;
+            const seen = crowd.reveal(this.map, citystring, distance);
+            if (seen) {
+                // where the answer is, so the client can keep its label from covering it
+                const answer = Geography.geoToPixel(this.map, parseFloat(this.target['lat']), parseFloat(this.target['lng']));
+                socket.emit('crowd', seen.points, seen.beat, answer);
+            }
             this.revealAll(socket);
             // Move the following to GUESS_STATE to make images pop up at the start of round
             try {
@@ -877,6 +891,8 @@ class Room {
     stateTransition(toState, toDuration) {
         this.state = toState;
         this.timer = toDuration;
+        // Load this map's crowd data in the background before the guessing starts, so the reveal is only a lookup
+        if (toState === CONSTANTS.PREPARE_GAME_STATE || toState === CONSTANTS.BEGIN_GAME_STATE) crowd.prepare(this.map);
         this.drawScorePanel();
         const drawCommand = (socket) => this.drawCommand(socket);
         this.clients.forEach(function(socket, socketId) {

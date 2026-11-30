@@ -561,7 +561,9 @@ $(document).ready(function() {
             'col': x
         };
         ownClick.skipEcho = true;
-        map.drawPoint(ownClick.drawn, ownClick.color, CONSTANTS.BUBBLE_RADIUS * 2);
+        const dot = ownClick.drawn,
+            color = ownClick.color;
+        drawOnMap(() => map.drawPoint(dot, color, CONSTANTS.BUBBLE_RADIUS * 2));
     };
     socket.on('post score', (rank, name, color, score, wins, famerName, roundPoints, round) => {
         if (name.startsWith('*')) ownClick.color = color; // '*' marks your own entry
@@ -820,25 +822,53 @@ $(document).ready(function() {
     const map = new MapPanel(socket);
     socket.on('system toast', (type, message) => showToast(type, message));
 
+    // Everything drawn on the map since it was last cleared, so the Crowd toggle can redraw it with or without the
+    // crowd glow (the canvas is one image, so the glow can't just be removed)
+    let mapLayer = {
+        room: null,
+        draws: []
+    };
+    const drawOnMap = (draw) => {
+        mapLayer.draws.push(draw);
+        draw();
+    };
+    commands.onCrowdToggle = () => {
+        if (!mapLayer.room || mapLayer.room === CONSTANTS.LOBBY) return;
+        map.drawMap(mapLayer.room);
+        mapLayer.draws.forEach((draw) => draw());
+    };
+    socket.on('crowd', (points, beat, answer) => {
+        drawOnMap(() => {
+            if (commands.crowd) map.drawCrowd(points, beat, answer);
+        });
+    });
     socket.on('draw point', (coords, color, radius) => {
+        const draw = () => map.drawPoint(coords, color, radius);
         const own = ownClick.drawn;
         if (ownClick.skipEcho && own && coords.row === own.row && coords.col === own.col) {
             ownClick.skipEcho = false; // already drawn when you clicked
+            mapLayer.draws.push(draw);
             return;
         }
-        map.drawPoint(coords, color, radius)
+        drawOnMap(draw);
     });
     socket.on('draw dist', (coords, color, distance) => {
         map.drawDist(coords, color, distance)
     });
     socket.on('draw answer', (coords) => {
-        map.drawStar(coords)
+        drawOnMap(() => map.drawStar(coords));
     });
     // socket.on('draw answer', (coords) => {map.drawPoint(coords, "white", CONSTANTS.BUBBLE_RADIUS*2)});
     socket.on('draw photo', (coords, link) => {
-        map.drawPhoto(coords, link)
+        drawOnMap(() => map.drawPhoto(coords, link));
     });
-    socket.on('fresh map', (room) => map.drawMap(room));
+    socket.on('fresh map', (room) => {
+        mapLayer = {
+            room: room,
+            draws: []
+        };
+        map.drawMap(room);
+    });
     socket.on('blank map', (room) => map.drawBlank(room));
     // Spinning globe in the lobby, on a local timer (it used to be driven by 30 messages a second from the server,
     // which stuttered on slow connections). Skipped while the tab is hidden.
@@ -1005,7 +1035,7 @@ $(document).ready(function() {
             window.scrollTo(x, y);
         }
     }, false);
-    // Alt+R (Option+R on Mac) votes to restart and Alt+K toggles the bot, even while the chat box has focus. Use
+    // Alt+R (Option+R on Mac) votes to restart, Alt+K toggles the bot and Alt+C the crowd glow, even while the chat box has focus. Use
     // e.code, since Option+letter produces symbols like '®' as e.key on Mac, and preventDefault so those don't get
     // typed into chat.
     document.addEventListener('keydown', (e) => {
@@ -1016,6 +1046,9 @@ $(document).ready(function() {
         } else if (e.code === 'KeyK') {
             e.preventDefault();
             $('#joe_button button').click(); // same as clicking it, including the bot spam limit
+        } else if (e.code === 'KeyC') {
+            e.preventDefault();
+            $('#crowd_button button').click();
         }
     });
     canvas.addEventListener('mousemove', function(evt) {

@@ -51,6 +51,9 @@ class Commands {
         else was_autoscaled = true
         this.autoscale = was_autoscaled;
 
+        // Crowd heatmap + "closer than X%" at the reveal; on unless turned off (only affects this browser)
+        this.crowd = localStorage.getItem("crowd") !== "false";
+
         var was_grind = localStorage.getItem("grind");
         if (was_grind === "true") was_grind = true
         else was_grind = false
@@ -194,6 +197,7 @@ class Commands {
         // Shortcuts are Alt+R / Alt+K (Option on Mac), see client.js
         const restartKey = isMac ? '⌥R' : 'Alt+R';
         const botKey = isMac ? '⌥K' : 'Alt+K';
+        const crowdKey = isMac ? '⌥C' : 'Alt+C';
         let rebootButton = "<span id='reboot_button' class='settings-btn-container'><button title='Vote to restart the current game (shortcut: " + restartKey + "). When all players vote, a new game will immediately start' class='settings-btn'>Restart</button></span>";
         let killJoe = 'Kill Bot';
         let joeSfx = '';
@@ -206,7 +210,8 @@ class Commands {
         let pressedGrind = '';
         if (this.grind) pressedGrind = '-clicked';
         let grindButton = "<span id='grind_button' class='grind-btn-container'><button title='Grind mode. Shorten durations in between rounds' class='grind-btn" + pressedGrind + "'>🪓</button></span>";
-        $('#settings-box').append($("<span>Gameplay:</span><span>" + withShortcut(rebootButton, restartKey) + withShortcut(joeButton, botKey) + grindButton + "</span>"));
+        let crowdButton = "<span id='crowd_button' class='settings-btn-container'>" + this.crowdButton() + "</span>";
+        $('#settings-box').append($("<span>Gameplay:</span><span>" + withShortcut(rebootButton, restartKey) + withShortcut(joeButton, botKey) + withShortcut(crowdButton, crowdKey) + grindButton + "</span>"));
 
         let hueSlider = "<div title='Color blind assist. Shift the map color hue' class='slidecontainer hue-slider'><input type='range' min='0' max='360' value='" + this.hueShift + "' class='slider' id='hue_shift'><span class='hue-slider-label'>color blind assist</span></div>";
         $('#settings-box').append($("<span>Accessibility:</span><span>" + hueSlider + "</span>"));
@@ -290,6 +295,13 @@ class Commands {
             }
             this.refocus()
         });
+        $('#crowd_button').bind("click", () => {
+            this.crowd = !this.crowd;
+            localStorage.setItem("crowd", this.crowd);
+            $('#crowd_button').html(this.crowdButton());
+            if (this.onCrowdToggle) this.onCrowdToggle(); // redraw the current reveal with/without it (client.js)
+            this.refocus()
+        });
         $('#map_style').bind("change", () => {
             socket.emit('renderMap', $('#map_style').val());
             this.refocus()
@@ -347,6 +359,9 @@ class Commands {
             let autoscaleButton = "<button class='settings-btn" + pressedAutoscale + "'>Autoscale</button>";
             $('#autoscale_button').append($(autoscaleButton))
         }
+    }
+    crowdButton() {
+        return "<button title='After each round, show where past players clicked and how many of them you beat (shortcut: Alt+C)' class='settings-btn" + (this.crowd ? '-clicked' : '') + "'>Crowd</button>";
     }
     setGrind(id) {
         if (this.socket.id === id) {
