@@ -382,6 +382,9 @@ const famerPage = (rawName) => {
     return url;
 };
 
+// Player-typed text goes into chat as HTML, so it must be escaped or anyone could run scripts in other players' browsers
+const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
 // Disconnects and JS errors reported by players' browsers, see client.js. Only JS errors are pushed, at most once
 // per CLIENT_ERROR_PUSH_PERIOD so a burst of reports can't flood the phone.
 const CLIENT_ERROR_PUSH_PERIOD = 10 * 60 * 1000;
@@ -1027,6 +1030,8 @@ module.exports = {
     logFeedback,
     logClientError,
     famerPage,
+    push,
+    escapeHtml,
     logMessage,
     logPlayerHistory,
     recordGuesses,

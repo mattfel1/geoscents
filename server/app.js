@@ -155,19 +155,25 @@ app.get('/', (req, res, next) => {
 //  3) Take top 1000 cities
 //  4) xlsx -> csv (https://www.zamzar.com/convert/xlsx-to-csv/)
 //  5) csv -> json (https://csvjson.com/csv2json)
+// Serve a file named in the URL from inside one folder only. sendFile's root option refuses names that climb out of
+// it (../, or encoded as %2e%2e%2f). Plain path.join + sendFile didn't, which let anyone read any file on the server.
+const sendFrom = (res, dir, name, options = {}) => {
+    res.sendFile(name, Object.assign({ root: path.join(__dirname, '..', dir) }, options), (err) => {
+        if (err && !res.headersSent) res.status(err.status === 403 ? 404 : (err.status || 404)).end();
+    });
+};
 app.get('/resources/*.html', (req, res, next) => {
-    const wildcard = req.params['0'];
-    res.sendFile(path.join(__dirname, '..', 'resources/' + wildcard + '.html'));
+    sendFrom(res, 'resources', req.params['0'] + '.html');
 });
 app.get('/resources/images/*.png', (req, res, next) => {
     const wildcard = req.params['0'];
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.sendFile(path.join(__dirname, '..', 'resources/images/' + wildcard + '.png'));
+    sendFrom(res, 'resources/images', wildcard + '.png');
 });
 app.get('/resources/maps/*.png', (req, res, next) => {
     const wildcard = req.params['0'];
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.sendFile(path.join(__dirname, '..', 'resources/maps/' + wildcard + '.png'));
+    sendFrom(res, 'resources/maps', wildcard + '.png');
 });
 app.get('/resources/constants.js', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -180,11 +186,10 @@ app.get('/resources/maps.json', (req, res, next) => {
 app.get('/resources/images/*.svg', (req, res, next) => {
     const wildcard = req.params['0'];
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.sendFile(path.join(__dirname, '..', 'resources/images/' + wildcard + '.svg'));
+    sendFrom(res, 'resources/images', wildcard + '.svg');
 });
 app.get('/.well-known/pki-validation/*', (req, res, next) => {
-    const wildcard = req.params['0'];
-    res.sendFile(path.join(__dirname, '..', '.well-known/pki-validation/' + wildcard));
+    sendFrom(res, '.well-known/pki-validation', req.params['0'], { dotfiles: 'allow' });
 });
 app.get('/ssl-manager.php', (req, res, next) => {
     res.sendFile(path.join(__dirname, '..', 'public', 'ssl-manager.php'));
@@ -196,35 +201,33 @@ app.get('/design.css', (req, res, next) => {
     res.sendFile(path.join(__dirname, '..', 'design.css'));
 });
 app.get('/resources/audio/*.mp3', (req, res, next) => {
-    const wildcard = req.params['0'];
-    res.sendFile(path.join(__dirname, '..', 'resources/audio/' + wildcard + '.mp3'));
+    sendFrom(res, 'resources/audio', req.params['0'] + '.mp3');
 });
 app.get('/resources/flags/*.png', (req, res, next) => {
-    const wildcard = req.params['0'];
-    res.sendFile(path.join(__dirname, '..', 'resources/flags/' + wildcard + '.png'));
+    sendFrom(res, 'resources/flags', req.params['0'] + '.png');
 });
 app.get('/resources/histories/*', (req, res, next) => {
-    const wildcard = req.params['0'];
-    res.sendFile(path.join(__dirname, '..', 'resources/histories/' + wildcard));
+    sendFrom(res, 'resources/histories', req.params['0']);
 });
 app.get('/resources/famers/*', (req, res, next) => {
-    const wildcard = req.params['0'];
-    res.sendFile(path.join(__dirname, '..', 'resources/famers/' + wildcard));
+    sendFrom(res, 'resources/famers', req.params['0']);
 });
 // The stats plots' .js data files are stored gzipped (~10x smaller, see geoscents_stats/scripts/upload.sh), so send
 // the .gz copy when there is one and let the browser unzip it
 app.get('/plots/*', (req, res, next) => {
     const wildcard = req.params['0'];
-    const file = path.join(__dirname, '..', 'plots/' + wildcard);
+    const plotsDir = path.resolve(__dirname, '..', 'plots');
+    const file = path.resolve(plotsDir, wildcard);
+    if (!file.startsWith(plotsDir + path.sep)) return res.status(404).end();
     if (wildcard.endsWith('.js') && fs.existsSync(file + '.gz')) {
         res.set({
             'Content-Encoding': 'gzip',
             'Content-Type': 'application/javascript; charset=utf-8',
             'Vary': 'Accept-Encoding',
         });
-        return res.sendFile(file + '.gz');
+        return sendFrom(res, 'plots', wildcard + '.gz');
     }
-    res.sendFile(file);
+    sendFrom(res, 'plots', wildcard);
 });
 app.get('/ads.txt', (req, res, next) => {
     res.sendFile(path.join(__dirname, '..', 'ads.txt'));
@@ -639,9 +642,6 @@ io.on('connection', (socket) => {
         }
         callback()
     });
-    socket.on('announcement', (text) => {
-        announce(text);
-    });
     socket.on('drawCommand', (text) => {
         if (playerRooms.has(socket.id)) {
             const room = playerRooms.get(socket.id);
@@ -663,12 +663,13 @@ io.on('connection', (socket) => {
     socket.on('grind', (state) => {
         if (playerRooms.has(socket.id)) {
             const room = playerRooms.get(socket.id);
-            room.whisperMessage(socket, "<i>Grind mode has been set to <b>" + state + "</b>.  If all players have grind mode enabled, the game will run faster!</i><br>", () => {});
+            room.whisperMessage(socket, "<i>Grind mode has been set to <b>" + (state === true) + "</b>.  If all players have grind mode enabled, the game will run faster!</i><br>", () => {});
             room.grind(socket);
         }
         io.sockets.emit('grind', socket.id)
     });
     socket.on('bootPlayer', (socketid) => {
+        if (socketid !== socket.id) return;
         if (playerRooms.has(socketid)) {
             playerRooms.delete(socketid);
         }
@@ -733,6 +734,7 @@ io.on('connection', (socket) => {
         }
     });
     socket.on('moveTo', (citysrc) => {
+        if (typeof citysrc !== 'string' || !rooms.hasOwnProperty(citysrc)) return;
         if (playerRooms.has(socket.id)) {
             const room = playerRooms.get(socket.id);
             const originRoomName = room.roomName;
@@ -919,7 +921,7 @@ io.on('connection', (socket) => {
         if (!exists && unrecognized_citysrc) {
             Object.values(rooms).forEach(function(room) {
                 if (room.hasPlayer(socket)) {
-                    room.whisperMessage(socket, "<b>Not going to private room because your map was invalid: " + askcitysrc + "</b><br>", () => {});
+                    room.whisperMessage(socket, "<b>Not going to private room because your map was invalid: " + helpers.escapeHtml(askcitysrc) + "</b><br>", () => {});
                 }
             });
             return
@@ -1059,7 +1061,7 @@ io.on('connection', (socket) => {
             callback();
             return;
         }
-        const msg = sent_msg;
+        const msg = helpers.escapeHtml(String(sent_msg).slice(0, 1000));
         const isFeedback = (msg.toLowerCase().trim().startsWith('/feedback'));
         const isOptOut = (msg.toLowerCase().trim().startsWith('/private'));
         const isOptIn = (msg.toLowerCase().trim().startsWith('/public'));
@@ -1236,6 +1238,34 @@ function doReset(week, month, year) {
         }
     });
 }
+
+// The nightly stats pipeline on the user's PC (geoscents_stats/run.sh) writes NIGHTLY_STATUS when it finishes. Once a
+// day, well after it normally runs (~06:30 UTC), check it and push an alert if the run is missing or looks wrong.
+const NIGHTLY_STATUS = '/scratch/nightly_status.json';
+let lastNightlyCheck = '';
+setInterval(() => {
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    if (now.getUTCHours() < 14 || lastNightlyCheck === today) return;
+    lastNightlyCheck = today;
+    fs.readFile(NIGHTLY_STATUS, 'utf8', (err, text) => {
+        const problems = [];
+        let status = null;
+        try {
+            status = JSON.parse(text);
+        } catch (e) {}
+        if (!status) problems.push("no report found (" + NIGHTLY_STATUS + ")");
+        else {
+            const hours = (now - new Date(status.finished)) / 3600000;
+            if (!(hours < 30)) problems.push("last report was " + (isFinite(hours) ? Math.round(hours) + " hours ago" : "unreadable"));
+            if (status.errors > 0) problems.push(status.errors + " error lines in the run (see ~/geoscents_stats/run_log)");
+            if (status.new_clicks === 0) problems.push("0 new clicks (downloads may be broken)");
+            if (status.new_clicks < 0) problems.push("click total SHRANK by " + (-status.new_clicks));
+        }
+        if (problems.length > 0) helpers.push("GeoScents nightly stats: " + problems.join("; "));
+        helpers.log("Nightly stats check: " + (problems.length ? problems.join("; ") : "OK"));
+    });
+}, 10 * 60 * 1000);
 
 // Handle reboot message
 // Reset once per date rather than only inside the 00:00:30-00:00:59 window, which a drifting 30s timer can skip
