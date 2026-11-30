@@ -176,7 +176,7 @@ class Commands {
         $('#commands').empty();
         $('#commands').append($("<div id='settings-box' class='settings-panel'>"))
 
-        // Settings: map style is a dropdown (a pick-one setting), shortcuts are shown under their buttons so the
+        // Settings in three groups (display, gameplay, accessibility). Map style is a dropdown (a pick-one setting), shortcuts are shown under their buttons so the
         // buttons stay short, and the hue slider is labelled on the bar itself
         const isMac = navigator.platform.indexOf('Mac') !== -1;
         const withShortcut = (button, key) => "<span class='settings-btn-stack'>" + button + "<span class='settings-shortcut'>" + key + "</span></span>";
@@ -189,7 +189,7 @@ class Commands {
         let pressedAutoscale = '';
         if (this.autoscale) pressedAutoscale = '-clicked';
         let autoscaleButton = "<span id='autoscale_button' class='settings-btn-container'><button title='Auto-scale the game to fit your screen width' class='settings-btn" + pressedAutoscale + "'>Autoscale</button></span>";
-        $('#settings-box').append($("<span>Map:</span><span>" + styleSelect + muteButton + autoscaleButton + "</span>"));
+        $('#settings-box').append($("<span>Display:</span><span>" + styleSelect + muteButton + autoscaleButton + "</span>"));
 
         // Shortcuts are Alt+R / Alt+K (Option on Mac), see client.js
         const restartKey = isMac ? '⌥R' : 'Alt+R';
@@ -206,10 +206,10 @@ class Commands {
         let pressedGrind = '';
         if (this.grind) pressedGrind = '-clicked';
         let grindButton = "<span id='grind_button' class='grind-btn-container'><button title='Grind mode. Shorten durations in between rounds' class='grind-btn" + pressedGrind + "'>🪓</button></span>";
-        $('#settings-box').append($("<span>Game:</span><span>" + withShortcut(rebootButton, restartKey) + withShortcut(joeButton, botKey) + grindButton + "</span>"));
+        $('#settings-box').append($("<span>Gameplay:</span><span>" + withShortcut(rebootButton, restartKey) + withShortcut(joeButton, botKey) + grindButton + "</span>"));
 
         let hueSlider = "<div title='Color blind assist. Shift the map color hue' class='slidecontainer hue-slider'><input type='range' min='0' max='360' value='" + this.hueShift + "' class='slider' id='hue_shift'><span class='hue-slider-label'>color blind assist</span></div>";
-        $('#settings-box').append($("<span>Colors:</span><span>" + hueSlider + "</span>"));
+        $('#settings-box').append($("<span>Accessibility:</span><span>" + hueSlider + "</span>"));
 
         // Debug-only controls (only rendered when DEBUG_MODE=1 on server)
         if (this.debugMode) {
