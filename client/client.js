@@ -773,9 +773,11 @@ $(document).ready(function() {
     });
     socket.on('fresh map', (room) => map.drawMap(room));
     socket.on('blank map', (room) => map.drawBlank(room));
-    socket.on('animate', () => {
-        map.drawAnimation();
-    });
+    // Spinning globe in the lobby, on a local timer (it used to be driven by 30 messages a second from the server,
+    // which stuttered on slow connections). Skipped while the tab is hidden.
+    setInterval(() => {
+        if (myMap === CONSTANTS.LOBBY && !document.hidden) map.drawAnimation();
+    }, 1000 / CONSTANTS.FPS);
     socket.on("render map", function(id, style, room) {
         map.setStyle(id, style, room);
         commands.setStyle(id, style);

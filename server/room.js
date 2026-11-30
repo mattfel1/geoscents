@@ -961,9 +961,7 @@ class Room {
         if (this.roomName === CONSTANTS.LOBBY) {
             this.timerColor = CONSTANTS.LOBBY_COLOR;
             this.state = CONSTANTS.LOBBY_STATE;
-            this.clients.forEach(function(socket, id) {
-                socket.emit('animate')
-            });
+            // (the lobby globe animation runs in the browser now, see client.js)
             // this.onSecond(() => {this.clients.forEach(function(socket,id) {socket.emit('draw lobby')})})
             this.onSecond(() => this.players.forEach(function(player, id) {
                 player.consecutiveSecondsInactive = player.consecutiveSecondsInactive + 1;
