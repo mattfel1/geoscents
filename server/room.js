@@ -400,7 +400,7 @@ class Room {
                     player.row = playerClick.cursorY;
                     player.col = playerClick.cursorX;
                     // console.log("player clicked at time " + this.timer)
-                    player.clickedAt = this.timer;
+                    player.clickedAt = Math.max(this.timer, 0); // late clicks (see LATE_CLICK_GRACE) count as at the buzzer
                     const geo = Geography.pixelToGeo(this.map, player.row, player.col);
                     player.lat = geo['lat'];
                     player.lon = geo['lng'];
@@ -1037,7 +1037,9 @@ class Room {
                     this.playersHistory = new Map();
                     this.stateTransition(CONSTANTS.BEGIN_GAME_STATE, begin_game_duration);
                 }
-                if (this.timer <= 0 || this.allPlayersClicked()) {
+                // Clicks from slow connections can arrive just after the timer runs out, so hold the round open a
+                // moment for them (they're scored as clicked at the buzzer). If everyone clicked, end right away.
+                if (this.allPlayersClicked() || this.timer <= -CONSTANTS.LATE_CLICK_GRACE) {
                     this.updateScores();
                     this.sortPlayers();
                     let rounds = CONSTANTS.GAME_ROUNDS;
@@ -1090,7 +1092,7 @@ class Room {
                 const timerColor = this.timerColor;
                 const timer = this.timer;
                 this.clients.forEach(function(socket, id) {
-                    socket.emit('draw timer', Math.floor(((timer * 1000)) / 1000), timerColor)
+                    socket.emit('draw timer', Math.max(0, Math.floor(((timer * 1000)) / 1000)), timerColor)
                 })
             })
         }

@@ -154,6 +154,50 @@
     background: #C6C6DA;
 }
 
+/* Settings rows: a shortcut hint under a button, the map style dropdown, and the labelled hue slider */
+.settings-btn-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: top;
+}
+
+.settings-shortcut {
+    font-size: 8px;
+    color: #555;
+    line-height: 9px;
+}
+
+.settings-select {
+    font-size: 10px;
+    margin: 1px;
+    vertical-align: middle;
+}
+
+.hue-slider {
+    position: relative;
+    display: inline-block;
+    width: 150px;
+    vertical-align: middle;
+}
+
+.hue-slider input {
+    width: 100%;
+    margin: 0;
+}
+
+.hue-slider-label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    font-size: 9px;
+    color: rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+}
+
 /* === Room button grid === */
 .room-btn-grid {
     display: grid;

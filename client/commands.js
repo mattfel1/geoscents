@@ -176,22 +176,25 @@ class Commands {
         $('#commands').empty();
         $('#commands').append($("<div id='settings-box' class='settings-panel'>"))
 
-        // Add map texturens
-        let pressed1 = '';
-        if (this.mapStyle === 'classic') pressed1 = '-clicked';
-        let pressed2 = '';
-        if (this.mapStyle === 'terrain') pressed2 = '-clicked';
-        let pressed3 = '';
-        if (this.mapStyle === 'satellite') pressed3 = '-clicked';
-        let button1 = "<span id='classic_button' class='settings-btn-container'><button title='Classic map rendering, with orange land and blue water' class='settings-btn" + pressed1 + "' style='width:74px'>Classic</button></span>"; // as wide as Restart below, so the columns line up
-        let button2 = "<span id='terrain_button' class='settings-btn-container'><button title='Terrain map rendering, using python StadiaMapsTiles' class='settings-btn" + pressed2 + "' style='width:74px'>Terrain</button></span>"; // as wide as Kill Bot below
-        let button3 = "<span id='satellite_button' class='settings-btn-container'><button title='Satellite map rendering, using python GoogleTiles' class='settings-btn" + pressed3 + "'>Satellite</button></span>";
-        $('#settings-box').append($("<span>Map Terrain:</span><span>" + button1 + button2 + button3 + "</span>"));
+        // Settings: map style is a dropdown (a pick-one setting), shortcuts are shown under their buttons so the
+        // buttons stay short, and the hue slider is labelled on the bar itself
+        const isMac = navigator.platform.indexOf('Mac') !== -1;
+        const withShortcut = (button, key) => "<span class='settings-btn-stack'>" + button + "<span class='settings-shortcut'>" + key + "</span></span>";
+        const styleOption = (value, label) => "<option value='" + value + "'" + (this.mapStyle === value ? " selected" : "") + ">" + label + "</option>";
+        let styleSelect = "<select id='map_style' class='settings-select' title='Map rendering: classic (orange land, blue water), terrain, or satellite'>" +
+            styleOption('classic', 'Classic') + styleOption('terrain', 'Terrain') + styleOption('satellite', 'Satellite') + "</select>";
+        let muteButton = "<span class='settings-btn-container'><button title='Mute game sound effects' class='settings-btn' id='mute_button'>Mute</button></span>"
+        if (this.muted)
+            muteButton = "<span class='settings-btn-container'><button title='Unmute game sound effects' class='settings-btn-clicked' id='mute_button'>Unmute</button></span>"
+        let pressedAutoscale = '';
+        if (this.autoscale) pressedAutoscale = '-clicked';
+        let autoscaleButton = "<span id='autoscale_button' class='settings-btn-container'><button title='Auto-scale the game to fit your screen width' class='settings-btn" + pressedAutoscale + "'>Autoscale</button></span>";
+        $('#settings-box').append($("<span>Map:</span><span>" + styleSelect + muteButton + autoscaleButton + "</span>"));
 
-        // Add joe and reset buttons
-        // Shortcut is Alt+R (Option+R on Mac), see client.js
-        const restartKey = navigator.platform.indexOf('Mac') !== -1 ? '⌥R' : 'Alt+R';
-        let rebootButton = "<span id='reboot_button' class='settings-btn-container'><button title='Vote to restart the current game (shortcut: " + restartKey + "). When all players vote, a new game will immediately start' class='settings-btn' style='width:74px'>Restart <span style='font-size:8px'>(" + restartKey + ")</span></button></span>";
+        // Shortcuts are Alt+R / Alt+K (Option on Mac), see client.js
+        const restartKey = isMac ? '⌥R' : 'Alt+R';
+        const botKey = isMac ? '⌥K' : 'Alt+K';
+        let rebootButton = "<span id='reboot_button' class='settings-btn-container'><button title='Vote to restart the current game (shortcut: " + restartKey + "). When all players vote, a new game will immediately start' class='settings-btn'>Restart</button></span>";
         let killJoe = 'Kill Bot';
         let joeSfx = '';
         if (!this.hasJoe) {
@@ -199,21 +202,14 @@ class Commands {
         } else {
             joeSfx = '-clicked';
         }
-        const botKey = navigator.platform.indexOf('Mac') !== -1 ? '⌥K' : 'Alt+K';
-        let joeButton = "<span id='joe_button' class='settings-btn-container'><button title='Toggle the AI bot player that clicks at the average location/time (shortcut: " + botKey + ")' class='settings-btn" + joeSfx + "' style='width:74px'>" + killJoe + " <span style='font-size:8px'>(" + botKey + ")</span></button></span>";
-        let muteButton = "<span class='settings-btn-container'><button title='Mute game sound effects' class='settings-btn' id='mute_button'>Mute</button></span>"
-        if (this.muted)
-            muteButton = "<span class='settings-btn-container'><button title='Unmute game sound effects' class='settings-btn-clicked' id='mute_button'>Unmute</button></span>"
-        $('#settings-box').append($("<span>Game Controls:</span><span>" + rebootButton + joeButton + muteButton + "</span>"));
-
-        let pressedAutoscale = '';
-        if (this.autoscale) pressedAutoscale = '-clicked';
-        let autoscaleButton = "<span id='autoscale_button' class='settings-btn-container'><button title='Auto-scale the game to fit your screen width' class='settings-btn" + pressedAutoscale + "'>Autoscale</button></span>";
+        let joeButton = "<span id='joe_button' class='settings-btn-container'><button title='Toggle the AI bot player that clicks at the average location/time (shortcut: " + botKey + ")' class='settings-btn" + joeSfx + "'>" + killJoe + "</button></span>";
         let pressedGrind = '';
         if (this.grind) pressedGrind = '-clicked';
         let grindButton = "<span id='grind_button' class='grind-btn-container'><button title='Grind mode. Shorten durations in between rounds' class='grind-btn" + pressedGrind + "'>🪓</button></span>";
-        let hueSlider = "<div title='Color blind assist. Shift the map color hue' style=\"display: inline-block\" class=\"slidecontainer\"><input style=\"width: 90px\" type=\"range\" min=\"0\" max=\"360\" value=\"" + this.hueShift + "\" class=\"slider\" id=\"hue_shift\"></div>"
-        $('#settings-box').append($("<span>Display: </span><span>" + hueSlider + autoscaleButton + grindButton + "</span>"));
+        $('#settings-box').append($("<span>Game:</span><span>" + withShortcut(rebootButton, restartKey) + withShortcut(joeButton, botKey) + grindButton + "</span>"));
+
+        let hueSlider = "<div title='Color blind assist. Shift the map color hue' class='slidecontainer hue-slider'><input type='range' min='0' max='360' value='" + this.hueShift + "' class='slider' id='hue_shift'><span class='hue-slider-label'>color blind assist</span></div>";
+        $('#settings-box').append($("<span>Colors:</span><span>" + hueSlider + "</span>"));
 
         // Debug-only controls (only rendered when DEBUG_MODE=1 on server)
         if (this.debugMode) {
@@ -294,12 +290,8 @@ class Commands {
             }
             this.refocus()
         });
-        $('#classic_button').bind("click", () => {
-            socket.emit('renderMap', 'classic');
-            this.refocus()
-        });
-        $('#terrain_button').bind("click", () => {
-            socket.emit('renderMap', 'terrain');
+        $('#map_style').bind("change", () => {
+            socket.emit('renderMap', $('#map_style').val());
             this.refocus()
         });
         if (this.debugMode) {
@@ -308,10 +300,6 @@ class Commands {
                 this.refocus()
             });
         }
-        $('#satellite_button').bind("click", () => {
-            socket.emit('renderMap', 'satellite');
-            this.refocus()
-        });
         $('#hue_shift').bind("input", () => {
             let shift = $('#hue_shift').val();
             localStorage.setItem("hue", shift);
@@ -342,18 +330,7 @@ class Commands {
     setStyle(id, style) {
         if (this.socket.id === id) {
             this.mapStyle = style;
-            $('#classic_button').empty();
-            let pressed1 = '';
-            if (this.mapStyle === 'classic') pressed1 = '-clicked';
-            $('#classic_button').append($("<button class='settings-btn" + pressed1 + "'>Classic</button>"));
-            $('#terrain_button').empty();
-            let pressed2 = '';
-            if (this.mapStyle === 'terrain') pressed2 = '-clicked';
-            $('#terrain_button').append($("<button class='settings-btn" + pressed2 + "'>Terrain</button>"));
-            $('#satellite_button').empty();
-            let pressed3 = '';
-            if (this.mapStyle === 'satellite') pressed3 = '-clicked';
-            $('#satellite_button').append($("<button class='settings-btn" + pressed3 + "'>Satellite</button>"));
+            $('#map_style').val(style);
         }
     }
 

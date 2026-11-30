@@ -54,6 +54,7 @@ module.exports = {
     REVEAL_DURATION_GRIND: 1.9,
     GUESS_STATE: 'guess',
     GUESS_DURATION: 10,
+    LATE_CLICK_GRACE: 0.5, // seconds a round stays open after the timer runs out, for clicks still in flight
     SETUP_STATE: 'setup',
     IDLE_STATE: 'idle',
     PREPARE_GAME_STATE: 'prepare',

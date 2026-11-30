@@ -543,7 +543,28 @@ $(document).ready(function() {
     socket.on('clear scores', () => {
         scoreboard.clearScores()
     });
+    // Instant feedback for your own click: draw your dot right away instead of waiting for the server's 'draw point'
+    // (a full round trip on a slow connection). The server stays the judge: drawOwnClick mirrors its rules in
+    // Room.playerClicked, and the server's immediate echo of that same click is then skipped (but not the copy it
+    // sends again at the reveal, after redrawing the map).
+    const ownClick = {
+        guessing: false,
+        drawn: null,
+        skipEcho: false,
+        color: null
+    };
+    const drawOwnClick = (x, y, downCount) => {
+        if (!ownClick.guessing || ownClick.drawn || !ownClick.color || booted) return;
+        if (downCount >= CONSTANTS.SCROLL_THRESHOLD || x >= CONSTANTS.MAP_WIDTH || y >= CONSTANTS.MAP_HEIGHT) return;
+        ownClick.drawn = {
+            'row': y,
+            'col': x
+        };
+        ownClick.skipEcho = true;
+        map.drawPoint(ownClick.drawn, ownClick.color, CONSTANTS.BUBBLE_RADIUS * 2);
+    };
     socket.on('post score', (rank, name, color, score, wins, famerName, roundPoints, round) => {
+        if (name.startsWith('*')) ownClick.color = color; // '*' marks your own entry
         scoreboard.postScore(rank, name, color, score, wins, famerName, roundPoints, round)
     });
     socket.on('post pending', (count) => {
@@ -652,10 +673,12 @@ $(document).ready(function() {
         commands.postTime(time, color)
     });
     socket.on('draw prepare', (map, round) => {
+        ownClick.guessing = false;
         betweenGames = true;
         commands.drawCommand(" seconds until new " + map + " game auto-starts...", "", "", "", round, true, false, false)
     });
     socket.on('draw begin', (map, time, round, allgrind) => {
+        ownClick.guessing = false;
         betweenGames = false;
         clickedReady = false;
         commands.drawCommand(" seconds until first round of " + map + "..  GET READY!", "", "", "", round, false, false, false);
@@ -663,6 +686,9 @@ $(document).ready(function() {
         else if (time === CONSTANTS.BEGIN_GAME_DURATION_GRIND && allgrind) sounds.playGrindGameBeginSound();
     });
     socket.on('draw guess city', (city, capital, iso2, round) => {
+        ownClick.guessing = true;
+        ownClick.drawn = null;
+        ownClick.skipEcho = false;
         commands.drawCommand("Find!       ", city, capital, iso2, round, false, false, true);
         sounds.playRoundBeginSound();
     });
@@ -684,6 +710,7 @@ $(document).ready(function() {
         studyPoints.push(studyPoint);
     })
     socket.on('draw reveal city', (city, capital, iso2, round) => {
+        ownClick.guessing = false;
         scoreboard.setRound(round);
         commands.drawCommand("            ", city, capital, iso2, round, false, false, true);
         sounds.playRoundEndSound();
@@ -794,6 +821,11 @@ $(document).ready(function() {
     socket.on('system toast', (type, message) => showToast(type, message));
 
     socket.on('draw point', (coords, color, radius) => {
+        const own = ownClick.drawn;
+        if (ownClick.skipEcho && own && coords.row === own.row && coords.col === own.col) {
+            ownClick.skipEcho = false; // already drawn when you clicked
+            return;
+        }
         map.drawPoint(coords, color, radius)
     });
     socket.on('draw dist', (coords, color, distance) => {
@@ -843,6 +875,7 @@ $(document).ready(function() {
     });
     // Also called directly by rejoinInPlace to put this page back in the lobby
     onMovedTo = (mapName, roomName, roomCitysrc, roomState) => {
+        ownClick.guessing = false;
         scoreboard.currentRound = -1;
         myMap = mapName;
         map.myMap = mapName;
@@ -923,8 +956,14 @@ $(document).ready(function() {
         // var rect = canvas.getBoundingClientRect();
         playerClick.cursorX = mousePos.x //e.clientX - rect.left
         playerClick.cursorY = mousePos.y //e.clientY - rect.top
+        drawOwnClick(playerClick.cursorX, playerClick.cursorY, playerClick.downCount);
+        // Send right away (a copy, so mouseup can't change it). Waiting for the next tick of the loop above lost quick
+        // clicks: mouseup clears clickEvent, so a click released within ~33ms, or while the page was busy, never went out.
+        socket.emit('playerClick', Object.assign({}, playerClick));
+        playerClick.clickEvent = false;
     };
     const touchUpHandler = (e) => {
+        drawOwnClick(playerClick.cursorX, playerClick.cursorY, playerClick.downCount);
         playerClick.clickEvent = true;
         socket.emit('playerClick', playerClick);
         playerClick.downCount = 0;
