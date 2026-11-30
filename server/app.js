@@ -82,6 +82,10 @@ if (process.env.LOCAL_DEV) {
         // var certificate = fs.readFileSync('/root/geoscents_net.crt').toString();
         var privateKey = fs.readFileSync('/home/mattfel/certs/geoscents_net.pem').toString();
         var certificate = fs.readFileSync('/home/mattfel/certs/geoscents_net.crt').toString();
+        // Send the issuer's intermediate certificate too (Sectigo DV R36, valid until 2036). Without it browsers
+        // patch the chain up themselves, but curl, bots and webhooks like Ko-fi's reject the site.
+        const intermediate = '/home/mattfel/certs/geoscents_net.ca.crt';
+        if (fs.existsSync(intermediate)) certificate += '\n' + fs.readFileSync(intermediate).toString();
         var credentials = {
             key: privateKey,
             cert: certificate
