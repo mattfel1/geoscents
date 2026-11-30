@@ -655,14 +655,15 @@ class Room {
                 error_unit = "m";
             }
             let clicktime = Math.floor(player.clickedAt * 10) / 10;
-            // One compact line per player (it has to fit the 800px history panel on one row)
-            const parts = ["<b>" + points + "</b> pts", dist + " " + error_unit, clicktime + "s left"];
-            // Same "closer than X% of past players" as the reveal (left out if there's no crowd data)
+            // One row per player, in columns that line up from row to row (.hist-line in design.css)
+            // Same "closer than X% of past players" as the reveal (left blank if there's no crowd data)
             const seen = crowd.reveal(map, cityKey, player.geoError);
-            if (seen) parts.push("closer than <b>" + seen.beat + "%</b>");
-            let playerScoreLine = parts.join(" &middot; ");
+            let playerScoreLine = '<span class="h-num"><b>' + points + '</b> pts</span>' +
+                '<span class="h-num">' + dist + ' ' + error_unit + '</span>' +
+                '<span class="h-num">' + clicktime + 's left</span>' +
+                '<span class="h-crowd">' + (seen ? 'closer than <b>' + seen.beat + '%</b>' : '') + '</span>';
             if (player.geoError === 999999) {
-                playerScoreLine = "<i>did not guess</i>";
+                playerScoreLine = '<span class="h-miss">did not guess</span>';
             }
             historyScore(player, playerScoreLine);
             player.score = newScore;
@@ -1216,7 +1217,7 @@ class Room {
         this.clients.forEach((socket, id) => {
             const name = (player.id === id ? '\u25B6 ' : '') + player.name;
             const card = isBot ? botCard(name) : nameCard(player.color, name, player.supporter > Date.now());
-            socket.emit('add history', room, '<div style="white-space:nowrap;margin:3px 0 3px 8px;">' + card + score + '</div>');
+            socket.emit('add history', room, '<div class="hist-line"><span class="h-name">' + card + '</span>' + score + '</div>');
         });
     }
 

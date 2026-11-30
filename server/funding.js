@@ -21,6 +21,7 @@ const FILE = process.env.FUNDING_FILE || '/scratch/funding.json'; // FUNDING_FIL
 const MONTHLY_COST = 5; // droplet + volume + domain, rounded
 const DAY = 24 * 60 * 60 * 1000;
 const MONTH = 30.44 * DAY; // supporter perks: $1 = one average month
+const FOREVER = Date.UTC(9999, 0, 1); // permanent perks (scripts/add_funding.js forever <hash>)
 
 let data = { payments: [], supporters: {}, codes: {} };
 try {
@@ -207,6 +208,14 @@ setInterval(() => {
     lines.forEach((line) => {
         try {
             const add = JSON.parse(line);
+            // Permanent perks for a hash (private or public), no money involved
+            if (add.forever) {
+                const code = publicFor(add.forever) || (isKnownPublic(add.forever) ? add.forever : '');
+                if (!code) return console.log('add_funding forever: unknown hash');
+                data.supporters[code] = Object.assign(data.supporters[code] || { since: Date.now() }, { until: FOREVER, notified: false });
+                save();
+                return;
+            }
             const amount = Math.round(parseFloat(add.amount) * 100) / 100;
             // Ad earnings can be corrected down when Google finalizes a month, so those may be negative
             if (amount > 0 || (amount < 0 && add.source === 'ads')) addPayment(amount, String(add.source || 'manual'), '', add.code || '', add.month);

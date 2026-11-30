@@ -727,3 +727,17 @@ img.coin-piece { object-fit: cover; }
 .rain-preview { font-size: 12px; padding: 1px 8px; margin-left: 4px; cursor: pointer; }
 .hash-error.hash-info { color: #333; font-size: 13px; }
 .hash-known-note { font-size: 12px; color: #555; }
+
+/* Game history panel: one row per player per round, in aligned columns (server/room.js historyScore) */
+.hist-line {
+    display: grid;
+    grid-template-columns: 200px 80px 90px 85px auto;
+    column-gap: 14px;
+    align-items: center;
+    margin: 3px 0 3px 8px;
+    white-space: nowrap;
+}
+.hist-line .h-name { overflow: hidden; text-overflow: ellipsis; padding: 4px 2px; }
+.hist-line .h-num { text-align: right; font-variant-numeric: tabular-nums; }
+.hist-line .h-crowd { color: #555; }
+.hist-line .h-miss { grid-column: 2 / -1; color: #888; font-style: italic; }

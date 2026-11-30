@@ -185,7 +185,7 @@ app.post('/kofi', (req, res) => {
         if (!socket) return;
         socket.emit('supporter thanks', result.amount, player.supporter);
         supporterRain(room.roomName, room.exportPlayer(socket), socketId, true);
-        room.whisperMessage(socket, sysMsg("Your donation of $" + result.amount + " arrived. Thank you! \u2615 Your supporter card lasts until " + new Date(player.supporter).toDateString() + ".") + "<br>", () => {});
+        room.whisperMessage(socket, sysMsg("Your donation of $" + result.amount + " arrived. Thank you! \u2615 " + (player.supporter >= Date.UTC(3000, 0, 1) ? "(Your supporter card is already permanent.)" : "Your supporter card lasts until " + new Date(player.supporter).toDateString() + ".")) + "<br>", () => {});
     });
 });
 
@@ -723,7 +723,9 @@ io.on('connection', (socket) => {
                 supporterRain(CONSTANTS.LOBBY, rooms[CONSTANTS.LOBBY].exportPlayer(socket), socket.id);
                 // Tell them how long their shimmer has left
                 const until = funding.supporterUntil(supporterCode);
-                if (until > Date.now()) {
+                if (until >= Date.UTC(3000, 0, 1)) {
+                    rooms[CONSTANTS.LOBBY].whisperMessage(socket, sysMsg("\u2728 Your supporter shimmer is permanent. Thank you for supporting GeoScents!") + "<br>", () => {});
+                } else if (until > Date.now()) {
                     const days = Math.ceil((until - Date.now()) / (24 * 60 * 60 * 1000));
                     const left = days >= 60 ? Math.round(days / 30.44) + ' more months' : days === 1 ? '1 more day' : days + ' more days';
                     const date = new Date(until).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });

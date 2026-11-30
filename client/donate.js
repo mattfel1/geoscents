@@ -15,6 +15,8 @@ const store = (key, value) => {
         localStorage.setItem(key, value);
     } catch (e) {}
 };
+// "lasts until <date>", or "is permanent" for forever perks
+const lasts = (t) => t >= Date.UTC(3000, 0, 1) ? 'is <b>permanent</b>' : 'lasts until <b>' + dayName(t) + '</b>';
 const dayName = (t) => new Date(t).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 
 class Donate {
@@ -28,7 +30,7 @@ class Donate {
         socket.on('supporter rain', (name, color, light) => this.rain(name, color, false, light === true));
         // A donation arrived: just update the status line (reopening would hide a freshly generated private hash)
         socket.on('supporter thanks', (amount, until) => {
-            $('#donate-popup .supporter-status').html('✨ Your donation arrived. Your supporter card lasts until <b>' + dayName(until) + '</b>. Thank you!');
+            $('#donate-popup .supporter-status').html('✨ Your donation arrived. Your supporter card ' + lasts(until) + '. Thank you!');
         });
         $(document).on('click', '.donate-pill', (e) => {
             e.preventDefault();
@@ -99,7 +101,7 @@ class Donate {
             popup.find('.hash-private-known').toggle(!!priv).find('.hash-private-wrap').empty().append(priv ? copyable(priv) : '');
             popup.find('.hash-generate').hide();
             popup.find('.supporter-status').html(reply.until > Date.now() ?
-                '✨ Your supporter card lasts until <b>' + dayName(reply.until) + '</b>. Thank you!' : '');
+                '✨ Your supporter card ' + lasts(reply.until) + '. Thank you!' : '');
         };
         const priv = stored('supporter_private');
         if (priv) this.socket.emit('supporter login', priv, (r) => {
