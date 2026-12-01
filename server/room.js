@@ -580,7 +580,7 @@ class Room {
             socket.emit('post group', 'Daily Records:', records.forClient(this.dayRecord, helpers.famerPage, activeSupporter));
             socket.emit('post score title', this.citysrc);
         } else {
-            socket.emit('post lobby', helpers.hallJsonToBoard(this.hall_of_fame));
+            socket.emit('post lobby', helpers.hallJsonToBoard(this.hall_of_fame, activeSupporter));
         }
         const sortedPlayers = this.sortPlayers();
         const round = this.round;

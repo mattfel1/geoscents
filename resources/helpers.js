@@ -788,7 +788,8 @@ const loadHallOfFame = () => {
 }
 
 // Convert hall of fame json to structured board entries for client rendering
-const hallJsonToBoard = (famers) => {
+// isSupporter(publicHash): whether that hash's supporter perks are active (its entry shimmers), optional
+const hallJsonToBoard = (famers, isSupporter) => {
     var entries = []
     var posted_names = []
 
@@ -797,9 +798,11 @@ const hallJsonToBoard = (famers) => {
             let last_record = parseInt(value['last_record'])
             let perfectMaps = []
             let flairMap = {} // map -> emoji, deduplicated
+            let shiny = false
 
             for (const [key2, value2] of famers.entries()) {
                 if (value2['name'] == value['name']) {
+                    if (isSupporter && value2['public_hash'] && isSupporter(value2['public_hash'])) shiny = true
                     for (const [x, map] of Object.entries(value2['maps'])) {
                         if (!flairMap[map])
                             flairMap[map] = flairToEmoji(map)
@@ -830,7 +833,8 @@ const hallJsonToBoard = (famers) => {
                 href,
                 perfectMaps,
                 flairs,
-                last_record
+                last_record,
+                shiny
             })
         }
     }

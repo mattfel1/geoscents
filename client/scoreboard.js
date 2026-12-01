@@ -405,6 +405,7 @@ class Scoreboard {
                 borderRadius: '3px',
             });
 
+            if (entry.shiny) card.addClass('supporter-row').css('--c', '#c9a227'); // a supporter: shimmers in gold
             const nameLine = $('<div>').css({
                 fontWeight: 'bold',
                 fontSize: '13px',
