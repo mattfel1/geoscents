@@ -1,4 +1,7 @@
 const CONSTANTS = require('../resources/constants.js');
+const MAPS = require('../resources/maps.json');
+// The ChronoScents maps (resources/maps.json tier "chrono"): the rooms on the ChronoScents side
+const CHRONO_MAPS = Object.keys(MAPS).filter(k => MAPS[k].tier === 'chrono' && !MAPS[k].hidden); // "hidden": not released yet
 
 class Commands {
     constructor(socket) {
@@ -232,6 +235,8 @@ class Commands {
         } else {
             lobby_string = "<font color=\"white\">(0 players)</font>"
         }
+        // (same layout on both sides; on the ChronoScents side, Lobby goes to the lobby's ChronoScents side, and the
+        // spinning globe there is the way back to GeoScents)
         grid.append($("<button class='lobby-btn' id='lobby_button'><b>Lobby</b> <font size=2><br>" + lobby_string + "</font></button>"))
 
         const nRooms = this.counts['_publicRooms'] || 0;
@@ -251,16 +256,21 @@ class Commands {
             customCell.append($("<button class='private-room-btn' id='private_button'><b>Custom Room</b><br>" + roomsStr + "</button>"));
         }
 
-        grid.append(this.roomButton(CONSTANTS.DAILY_TRIVIA, "daily_trivia", true));
-        grid.append(this.roomButton(CONSTANTS.WORLD, "world"));
-        grid.append(this.roomButton(CONSTANTS.DAILY_CAPITAL, "daily_capital", true));
-        grid.append(this.roomButton(CONSTANTS.DAILY_REGION, "daily_region", true));
-        grid.append(this.roomButton(CONSTANTS.EUROPE, "europe"));
-        grid.append(this.roomButton(CONSTANTS.AFRICA, "africa"));
-        grid.append(this.roomButton(CONSTANTS.ASIA, "asia"));
-        grid.append(this.roomButton(CONSTANTS.OCEANIA, "oceania"));
-        grid.append(this.roomButton(CONSTANTS.NAMERICA, "namerica"));
-        grid.append(this.roomButton(CONSTANTS.SAMERICA, "samerica"));
+        if (this.chronoSide) {
+            // One standing room per ChronoScents map, labelled with its GeoScents map's name
+            CHRONO_MAPS.forEach((k, i) => grid.append(this.roomButton(k, 'chrono' + i, false, MAPS[k].label || MAPS[k].chrono_of)));
+        } else {
+            grid.append(this.roomButton(CONSTANTS.DAILY_TRIVIA, "daily_trivia", true));
+            grid.append(this.roomButton(CONSTANTS.WORLD, "world"));
+            grid.append(this.roomButton(CONSTANTS.DAILY_CAPITAL, "daily_capital", true));
+            grid.append(this.roomButton(CONSTANTS.DAILY_REGION, "daily_region", true));
+            grid.append(this.roomButton(CONSTANTS.EUROPE, "europe"));
+            grid.append(this.roomButton(CONSTANTS.AFRICA, "africa"));
+            grid.append(this.roomButton(CONSTANTS.ASIA, "asia"));
+            grid.append(this.roomButton(CONSTANTS.OCEANIA, "oceania"));
+            grid.append(this.roomButton(CONSTANTS.NAMERICA, "namerica"));
+            grid.append(this.roomButton(CONSTANTS.SAMERICA, "samerica"));
+        }
 
         var room = this.myRoomName;
 
@@ -318,7 +328,13 @@ class Commands {
             socket.emit('shiftHue', shift);
             this.refocus()
         });
-        this.bindClick(room, CONSTANTS.LOBBY, "lobby", socket)
+        if (this.chronoSide) {
+            // The lobby is shared; this goes to its ChronoScents side (client.js)
+            $('#lobby_button').bind("click", () => {
+                this.onChronoLobby();
+                this.refocus();
+            });
+        } else this.bindClick(room, CONSTANTS.LOBBY, "lobby", socket)
         this.bindClick(room, CONSTANTS.WORLD, "world", socket)
         this.bindClick(room, CONSTANTS.DAILY_CAPITAL, "daily_capital", socket)
         this.bindClick(room, CONSTANTS.DAILY_TRIVIA, "daily_trivia", socket)
@@ -329,8 +345,11 @@ class Commands {
         this.bindClick(room, CONSTANTS.OCEANIA, "oceania", socket)
         this.bindClick(room, CONSTANTS.SAMERICA, "samerica", socket)
         this.bindClick(room, CONSTANTS.DAILY_REGION, "daily_region", socket)
+        CHRONO_MAPS.forEach((k, i) => this.bindClick(room, k, 'chrono' + i, socket));
         $('#private_button').bind("click", () => {
-            socket.emit('requestPrivatePopup');
+            // On the ChronoScents side, a new custom room picks from the ChronoScents maps (client.js)
+            if (this.chronoSide && !this.isPrivate && !this.isPublic && this.onChronoCustom) this.onChronoCustom();
+            else socket.emit('requestPrivatePopup');
             this.refocus();
         });
         $('#other_rooms_button').bind("click", () => {

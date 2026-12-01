@@ -24,6 +24,11 @@ class CustomPopup {
     _resolveRandomCitysrc() {
         const input = document.getElementById('requestedCitysrc_choice');
         let citysrc = input ? input.value.trim() : '';
+        if ((citysrc === '' || citysrc === 'Random') && this.chrono) {
+            // A random ChronoScents map
+            const chronoMaps = Object.keys(MAPS).filter(k => MAPS[k].tier === 'chrono' && !MAPS[k].hidden);
+            return chronoMaps[Math.floor(Math.random() * chronoMaps.length)];
+        }
         if (citysrc === '' || citysrc === 'Random') {
             const opts = Array.from(
                 document.getElementById('requestedCitysrc').children
@@ -108,7 +113,7 @@ class CustomPopup {
             publicBtn.classList.add('custompopup-toggle-active');
             privateBtn.classList.remove('custompopup-toggle-active');
             if (submitBtn) submitBtn.value = 'Create Public Room';
-            if (maptitle) maptitle.textContent = 'Choose map';
+            if (maptitle) maptitle.textContent = this.chrono ? 'Choose a ChronoScents map' : 'Choose map';
             const sepEl2 = document.getElementById('custompopup-sep');
             if (roomsSection) roomsSection.style.display = '';
             if (sepEl2) sepEl2.style.display = '';
@@ -121,7 +126,7 @@ class CustomPopup {
             publicBtn.classList.remove('custompopup-toggle-active');
             privateBtn.classList.add('custompopup-toggle-active');
             if (submitBtn) submitBtn.value = 'Create Private Room';
-            if (maptitle) maptitle.textContent = 'Choose / change map';
+            if (maptitle) maptitle.textContent = this.chrono ? 'Choose a ChronoScents map' : 'Choose / change map';
             const sepEl2 = document.getElementById('custompopup-sep');
             if (roomsSection) roomsSection.style.display = 'none';
             if (sepEl2) sepEl2.style.display = 'none';
@@ -129,8 +134,11 @@ class CustomPopup {
         }
     }
 
-    showPopup(roomName, currentCitysrc) {
+    // opts.chrono: the ChronoScents version (from the lobby clock): same choices, but only ChronoScents maps
+    showPopup(roomName, currentCitysrc, opts) {
         this.currentRoomName = roomName || '';
+        const inCustom = this.currentRoomName.startsWith('private') || this.currentRoomName.startsWith('public');
+        this.chrono = !!(opts && opts.chrono) || (inCustom && !!MAPS[currentCitysrc] && MAPS[currentCitysrc].tier === 'chrono');
         this.isShowing = false; // prevent _renderPublicRoomsList flicker before show
         this.configured = false;
         $('.overlay-bg').show();
@@ -174,8 +182,14 @@ class CustomPopup {
             if (citysrcInput) citysrcInput.focus();
         } else {
             // Outside a custom room (or grey button browse): rooms on top, create form below
-            if (titleEl) titleEl.style.display = 'none';
-            if (maptitle) maptitle.style.display = '';
+            if (titleEl) {
+                titleEl.textContent = '\u23f3 ChronoScents room: guess WHEN things happened';
+                titleEl.style.display = this.chrono ? '' : 'none';
+            }
+            if (maptitle) {
+                maptitle.style.display = '';
+                maptitle.textContent = this.chrono ? 'Choose a ChronoScents map' : 'Choose map';
+            }
             showToggle(true);
             showRooms(true);
             if (citysrcInput) citysrcInput.value = '';

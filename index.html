@@ -131,14 +131,14 @@
                 <div style="text-align: center;vertical-align: middle;"><input type="submit" value="Join!" /></div>
                 <div class="support-row">
                     <label><input type="checkbox" id="show_ads" checked /> Show a small ad (it helps pay for the server 🙏)</label>
-                    <button type="button" class="donate-pill">Donate</button>
+                    <button type="button" class="donate-pill" title="Supporters get a shimmering player card like this">Donate</button>
                 </div>
             </div>
         </form>
     </div>
 
 
-    <div style="background:#E6E6FA;border:1px solid black;width:1900px;margin-left:0px;margin-top:0px;margin-bottom:0px;margin-right:0px">
+    <div id="page" style="background:#E6E6FA;border:1px solid black;width:1900px;margin-left:0px;margin-top:0px;margin-bottom:0px;margin-right:0px">
         <div id='container'>
             <table>
                 <tr>
@@ -162,9 +162,9 @@
                         <div style="height:900px;display:flex;flex-direction:column;">
                             <div id="commands"> </div>
                             <div style="flex:1;min-height:0;display:flex;flex-direction:column;">
-                                <div style="width:340px;background:#1a7fa8;color:#fff;font-size:11px;font-weight:bold;letter-spacing:0.5px;text-transform:uppercase;padding:3px 6px;box-sizing:border-box;">Current Game</div>
+                                <div id="current-game-header" style="width:340px;background:#1a7fa8;color:#fff;font-size:11px;font-weight:bold;letter-spacing:0.5px;text-transform:uppercase;padding:3px 6px;box-sizing:border-box;">Current Game</div>
                                 <div id="scoreboard" style="overflow:auto;width:340px;height:225px;background:#f0f8ff;border:1px solid #1a7fa8;text-align:left;"></div>
-                                <div style="width:300px;background:#555;color:#fff;font-size:11px;font-weight:bold;letter-spacing:0.5px;text-transform:uppercase;padding:3px 6px;margin-top:4px;box-sizing:border-box;margin-left:auto;margin-right:auto;">Records</div>
+                                <div id="records-header" style="width:300px;background:#555;color:#fff;font-size:11px;font-weight:bold;letter-spacing:0.5px;text-transform:uppercase;padding:3px 6px;margin-top:4px;box-sizing:border-box;margin-left:auto;margin-right:auto;">Records</div>
                                 <div id="leaderboard" style="flex:1;min-height:0;overflow:auto;width:300px;background:#e3e4e6;border:1px solid #999;text-align:left;margin:0 auto;"></div>
                                 <!--                          <canvas id="panel" width="550" height="794"></canvas>-->
                             </div>

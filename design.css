@@ -605,19 +605,24 @@
 .meter-bar { display: inline-block; width: 110px; height: 10px; background: #e6e6e6; border-radius: 5px; overflow: hidden; border: 1px solid #ccc; }
 .meter-fill { display: block; height: 100%; background: #f0b429; border-radius: 5px; }
 .donate-pill {
+    /* Shimmers like a supporter's card (.supporter-card), so players see what donating gets them */
     white-space: nowrap;
     font-weight: bold;
     font-size: 12px;
     color: #3b2a1a;
-    background: #ffdd57;
-    border: 1px solid #c9a227;
+    background-color: #f0cc4e;
+    background-image: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%);
+    background-size: 300% 100%;
+    background-repeat: no-repeat;
+    border: 2px solid #b8901c;
     border-radius: 12px;
-    padding: 3px 10px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    padding: 3px 12px;
+    box-shadow: 0 0 0 1px #e2b93b, 0 0 7px rgba(201, 162, 39, 0.8);
     cursor: pointer;
+    animation: gold-shimmer 2.6s ease-in-out infinite;
 }
-.donate-pill:hover { background: #ffd23a; }
-.donate-pill.covered { background: #eee; border-color: #ccc; color: #555; box-shadow: none; font-weight: normal; }
+.donate-pill:hover { background-color: #f7d65e; box-shadow: 0 0 0 1px #e2b93b, 0 0 11px rgba(201, 162, 39, 1); }
+@media (prefers-reduced-motion: reduce) { .donate-pill { animation: none; } }
 .privacy-link { font-size: 12px; color: #888; margin-left: 12px; vertical-align: middle; }
 
 /* Donate popup */
@@ -741,3 +746,195 @@ img.coin-piece { object-fit: cover; }
 .hist-line .h-num { text-align: right; font-variant-numeric: tabular-nums; }
 .hist-line .h-crowd { color: #555; }
 .hist-line .h-miss { grid-column: 2 / -1; color: #888; font-style: italic; }
+
+/* ---- ChronoScents (client/chrono.js) ---- */
+#clock-canvas { position: absolute; display: none; z-index: 5; }
+#clock-canvas.clock-lobby { display: block; left: 1190px; top: 240px; cursor: pointer; }
+#clock-canvas.clock-pregame { display: block; left: 645px; top: 140px; pointer-events: none; }
+#chrono-panel {
+    /* Floats over the top of the map, right under the target bar, so the eyes stay in one place */
+    position: absolute;
+    top: 42px;
+    left: 127px;
+    width: 1276px;
+    box-sizing: border-box;
+    padding: 14px 22px 8px; /* room above the knob for its year bubble */
+    background: rgba(250, 244, 228, 0.92);
+    border: 2px solid #c9a227;
+    border-top: none;
+    border-radius: 0 0 14px 14px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #3b2412;
+    z-index: 6;
+}
+.chrono-main { display: flex; align-items: flex-end; gap: 18px; }
+.chrono-track { flex: 1; }
+.chrono-ticks { position: relative; height: 14px; margin: 0 21px; font-size: 11px; color: #6b5a40; }
+.chrono-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.chrono-slider-wrap { position: relative; height: 46px; }
+/* The slider itself: a thick wood-and-gold track and a big brass knob */
+.chrono-slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 46px; margin: 0; background: transparent; cursor: grab; }
+.chrono-slider:active { cursor: grabbing; }
+.chrono-slider::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(180deg, #8b5a2e, #5a3518); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5), 0 0 0 2px #c9a227; }
+.chrono-slider::-moz-range-track { height: 14px; border-radius: 7px; background: linear-gradient(180deg, #8b5a2e, #5a3518); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5), 0 0 0 2px #c9a227; }
+.chrono-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 42px; height: 42px; margin-top: -14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffbe0, #e9c75a 40%, #a8832a 80%, #6e5214); border: 3px solid #3b2412; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); transition: transform 0.1s; }
+.chrono-slider::-moz-range-thumb { width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffbe0, #e9c75a 40%, #a8832a 80%, #6e5214); border: 3px solid #3b2412; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); }
+.chrono-slider:active::-webkit-slider-thumb { transform: scale(1.15); }
+.chrono-slider:disabled { cursor: default; }
+/* The year rides on the knob */
+.chrono-bubble { position: absolute; top: -26px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; background: #3b2412; color: #fff3c4; font-weight: bold; font-size: 18px; padding: 2px 12px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); }
+.chrono-bubble.untouched { background: #c9a227; color: #3b2412; font-size: 14px; animation: chrono-nudge 1.4s ease-in-out infinite; }
+@keyframes chrono-nudge { 0%, 100% { translate: -6px 0; } 50% { translate: 6px 0; } }
+.chrono-marks { position: absolute; left: 21px; right: 21px; top: 0; height: 46px; pointer-events: none; }
+#chrono-panel.revealed .chrono-main { padding-bottom: 62px; } /* room for the arrows and names under the track */
+/* Each guess: an arrow under the track pointing up at the year, in the player's colour, with the name below */
+.chrono-guess { position: absolute; top: 31px; width: 0; --row: 0; }
+.chrono-arrow { position: absolute; left: -7px; top: 0; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid var(--c); filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8)); }
+.chrono-guess.you .chrono-arrow { left: -10px; border-left-width: 10px; border-right-width: 10px; border-bottom-width: 16px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.chrono-stem { position: absolute; left: -1px; top: 11px; width: 2px; height: calc(var(--row) * 15px); background: var(--c); opacity: 0.7; }
+.chrono-guess span { position: absolute; top: calc(13px + var(--row) * 15px); left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: bold; color: var(--c); text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff; }
+.chrono-guess.you span { text-decoration: underline; } /* same rows as everyone, so labels line up */
+.chrono-lock { flex: none; margin-bottom: 4px; background: #3b2412; color: #fff3c4; border: 2px solid #c9a227; border-radius: 20px; font: bold 18px Georgia, serif; padding: 8px 20px; cursor: pointer; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); }
+.chrono-lock:hover { background: #5a3518; }
+#chrono-panel.locked .chrono-lock { background: #2a6e2a; border-color: #8fd18f; cursor: default; }
+#chrono-panel.revealed .chrono-lock { background: #fff3c4; color: #3b2412; border-color: #c9a227; cursor: default; }
+#chrono-panel.locked .chrono-slider, #chrono-panel.locked .chrono-date { pointer-events: none; opacity: 0.6; }
+.chrono-date-row { display: flex; align-items: center; gap: 12px; font-size: 14px; margin: 22px 0 0; } /* room above for the date bubble */
+.chrono-date-wrap { position: relative; flex: 1; height: 26px; }
+/* The date slider: a smaller version of the year slider (knob 22px wide, so marks are inset 11px) */
+.chrono-date { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: 0; background: transparent; cursor: pointer; }
+.chrono-date::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(180deg, #e2c46a, #b8901c); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+.chrono-date::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(180deg, #e2c46a, #b8901c); }
+.chrono-date::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffbe0, #e9c75a 40%, #a8832a 80%, #6e5214); border: 2px solid #3b2412; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); }
+.chrono-date::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffbe0, #e9c75a 40%, #a8832a 80%, #6e5214); border: 2px solid #3b2412; }
+.chrono-date-marks { position: absolute; left: 11px; right: 11px; top: 0; height: 26px; pointer-events: none; }
+#chrono-panel.revealed .chrono-date { opacity: 1; cursor: default; }
+#chrono-panel.revealed .chrono-date-value { color: #8f6b1c; }
+/* At the reveal, a date knob they never moved would look like a guess, so hide it */
+#chrono-panel.date-untouched .chrono-date::-webkit-slider-thumb { visibility: hidden; }
+#chrono-panel.date-untouched .chrono-date::-moz-range-thumb { visibility: hidden; }
+.chrono-date-value { min-width: 110px; font-weight: bold; }
+.chrono-status { text-align: center; font-size: 15px; font-weight: bold; color: #a33; }
+.chrono-status:empty { display: none; }
+#chrono-panel.revealed .chrono-slider::-webkit-slider-thumb { visibility: hidden; } /* the guesses take its place */
+#chrono-panel.revealed .chrono-slider::-moz-range-thumb { visibility: hidden; }
+.chrono-pts { color: #c05a00; font-size: 22px; }
+/* Locked in: the knob turns into your marker (a dot with a ring, like a GeoScents click) */
+#chrono-panel.locked .chrono-slider::-webkit-slider-thumb { visibility: hidden; }
+#chrono-panel.locked .chrono-slider::-moz-range-thumb { visibility: hidden; }
+.chrono-mine { position: absolute; top: 23px; width: 30px; height: 30px; margin: -15px 0 0 -15px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--c); box-shadow: 0 0 0 2px #fff, 0 0 6px rgba(0, 0, 0, 0.5); }
+.chrono-mine::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff; }
+/* The answer: the GeoScents star in its white ring; a range (or a month) also gets a white band */
+.chrono-truth { position: absolute; top: 0; height: 100%; pointer-events: none; }
+.chrono-truth-band { position: absolute; left: 0; right: 0; top: 50%; height: 18px; margin-top: -9px; box-sizing: border-box; background: rgba(255, 255, 255, 0.6); border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 10px 3px rgba(255, 215, 90, 0.95); animation: chrono-glow 1.6s ease-in-out infinite; }
+.chrono-star { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 7px rgba(255, 215, 90, 1)); }
+.chrono-star svg { display: block; }
+/* Arrows on the date slider sit just under its thinner track */
+.chrono-date-marks .chrono-guess { top: 18px; }
+#chrono-panel.revealed .chrono-date-row { margin-bottom: 58px; }
+#chrono-panel.revealed .chrono-date::-webkit-slider-thumb { visibility: hidden; }
+#chrono-panel.revealed .chrono-date::-moz-range-thumb { visibility: hidden; }
+/* The date rides on its knob while you pick it */
+.chrono-date-bubble { position: absolute; top: -22px; display: none; transform: translateX(-50%); pointer-events: none; white-space: nowrap; background: #8f6b1c; color: #fff3c4; font-weight: bold; font-size: 14px; padding: 1px 9px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
+/* The answer, glowing on the slider above its star */
+.chrono-truth-label { position: absolute; left: 50%; bottom: calc(50% + 15px); transform: translateX(-50%); white-space: nowrap; background: #fff8dc; color: #3b2412; border: 2px solid #e2b93b; font-weight: bold; font-size: 15px; padding: 1px 10px; border-radius: 12px; box-shadow: 0 0 10px 2px rgba(255, 215, 90, 0.95); z-index: 2; animation: chrono-glow 1.6s ease-in-out infinite; }
+@keyframes chrono-glow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(255, 215, 90, 0.7); } 50% { box-shadow: 0 0 14px 4px rgba(255, 215, 90, 1); } }
+@media (prefers-reduced-motion: reduce) { .chrono-truth-label, .chrono-truth-band { animation: none; } }
+/* Type-to-jump: what's being typed, big and see-through over the map */
+#chrono-typing { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) scale(0.95); z-index: 7; pointer-events: none; text-align: center; padding: 14px 40px 16px; border-radius: 22px; background: rgba(59, 36, 18, 0.55); color: #fff3c4; font-family: Georgia, serif; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
+#chrono-typing.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#chrono-typing b { display: block; font-size: 84px; line-height: 1.05; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+#chrono-typing small { display: block; font-size: 18px; opacity: 0.9; }
+/* The slider takes focus each round (for arrow keys and typing): a glow on the knob instead of the browser's box */
+.chrono-slider:focus, .chrono-date:focus { outline: none; }
+.chrono-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255, 215, 90, 0.7), 0 3px 8px rgba(0, 0, 0, 0.45); }
+.chrono-slider:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(255, 215, 90, 0.7), 0 3px 8px rgba(0, 0, 0, 0.45); }
+/* Between games: the last game's events on the timeline (hover for the photo, click for Wikipedia) */
+#chrono-panel.study .chrono-lock, #chrono-panel.study .chrono-date-row, #chrono-panel.study .chrono-bubble { display: none !important; }
+#chrono-panel.study .chrono-slider::-webkit-slider-thumb { visibility: hidden; }
+#chrono-panel.study .chrono-slider::-moz-range-thumb { visibility: hidden; }
+#chrono-panel.study .chrono-main { padding-bottom: 66px; }
+.chrono-study-item { position: absolute; top: 0; height: 46px; pointer-events: none; --row: 0; }
+/* The star, band and name are what you hover and click (a single-year event's box is zero pixels wide) */
+.chrono-study-item .chrono-star, .chrono-study-item .chrono-truth-band, .chrono-study-label { pointer-events: auto; cursor: pointer; }
+.chrono-study-item:hover .chrono-star { transform: scale(1.25); }
+.chrono-study-label { position: absolute; left: 50%; top: calc(40px + var(--row) * 15px); transform: translateX(-50%); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: bold; color: #3b2412; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+.chrono-study-item:hover .chrono-study-label { color: #8f6b1c; text-decoration: underline; background: #fffaf0; border-radius: 4px; z-index: 3; }
+#chrono-tip { position: absolute; display: none; z-index: 8; transform: translateX(-50%); max-width: 320px; background: #fffaf0; border: 2px solid #c9a227; border-radius: 10px; padding: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); text-align: center; pointer-events: none; font-family: Georgia, serif; color: #3b2412; }
+#chrono-tip img { display: block; max-width: 300px; max-height: 200px; margin: 0 auto 6px; border-radius: 6px; }
+#chrono-tip b { display: block; font-size: 15px; }
+#chrono-tip span { display: block; font-size: 13px; color: #6b5a40; }
+/* The lobby clock: smaller, beside the globe */
+#clock-canvas.clock-lobby { left: 1260px; top: 640px; border-radius: 6px; transition: transform 0.15s; }
+#clock-canvas.clock-lobby:hover, #globe-canvas:hover { transform: scale(1.08); }
+#globe-canvas { position: absolute; display: none; z-index: 5; left: 1260px; top: 640px; cursor: pointer; border-radius: 6px; transition: transform 0.15s; }
+#globe-canvas.globe-shown { display: block; }
+
+/* ===== ChronoScents side: walnut brown and gold instead of GeoScents' blue, red and teal (body.chrono-theme) ===== */
+body.chrono-theme { background: #2b1a0e; }
+body.chrono-theme #page { background: #efe2c4 !important; border-color: #5a3518 !important; }
+body.chrono-theme .settings-panel { background: #d9c39a; border-color: #8b5a2e; }
+body.chrono-theme .settings-shortcut { color: #5a3a1a; }
+body.chrono-theme #command-bar { background: rgba(214, 190, 140, 0.92); color: #2a1a0c; }
+body.chrono-theme #current-game-header { background: #5a3518 !important; color: #f3d98a !important; border-bottom: 2px solid #c9a227; }
+body.chrono-theme #records-header { background: #3b2412 !important; color: #f3d98a !important; }
+body.chrono-theme #scoreboard { background: #fbf3df !important; border-color: #8b5a2e !important; }
+body.chrono-theme #leaderboard { background: #eadcbc !important; border-color: #8b5a2e !important; }
+body.chrono-theme #history { background: #fffaf0 !important; }
+body.chrono-theme #gamehist { background: #f6ecd2 !important; }
+/* Room buttons: carved walnut with gold lettering */
+body.chrono-theme .room-btn,
+body.chrono-theme .private-room-btn {
+    background: linear-gradient(to bottom, #a8743f 0%, #7a4a24 6%, #4f2d14 100%);
+    color: #f6dd8f;
+    border: 1px solid #c9a227;
+    box-shadow: inset 0 0 0 1px rgba(255, 220, 130, 0.25), 0 1px 4px rgba(0, 0, 0, 0.45);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+body.chrono-theme .room-btn:hover, body.chrono-theme .private-room-btn:hover { background: linear-gradient(to bottom, #b98550 0%, #8b5a2e 6%, #5f3719 100%); }
+body.chrono-theme .room-btn font[color="white"] { color: #d9c08a; }
+body.chrono-theme .lobby-btn {
+    background: linear-gradient(to bottom, #f6e3a1 0%, #e2c46a 6%, #b8901c 100%);
+    color: #2a1a0c;
+    border: 1px solid #6e5214;
+}
+body.chrono-theme .other-rooms-btn { background: linear-gradient(to bottom, #9c8a70 0%, #7d6b52 6%, #5e4e38 100%); }
+/* The big clock in the ChronoScents lobby, where the globe sits on the GeoScents side */
+#clock-canvas.clock-chronolobby { display: block; left: 615px; top: 290px; pointer-events: none; }
+/* Locked in: the date knob turns into your marker too (smaller, on the thinner date track) */
+#chrono-panel.locked .chrono-date::-webkit-slider-thumb { visibility: hidden; }
+#chrono-panel.locked .chrono-date::-moz-range-thumb { visibility: hidden; }
+.chrono-date-marks .chrono-mine { top: 13px; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.chrono-date-marks .chrono-mine::after { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; }
+/* At the reveal, on rounds with a date: the points split into year and date */
+.chrono-split { display: block; font-size: 12px; font-weight: normal; color: #6b5a40; margin-top: -2px; }
+
+/* ===== ChronoScents, dusky: aged leather and dim parchment, between the light and the near-black versions ===== */
+body.chrono-theme { background: #2e1f12; }
+body.chrono-theme #page { background: #6e5236 !important; border-color: #2e1f12 !important; color: #2a1a0c; }
+body.chrono-theme .settings-panel { background: #c2a878; border-color: #6e5236; color: #2a1a0c; }
+body.chrono-theme .settings-shortcut { color: #5a3a1a; }
+body.chrono-theme #command-bar { background: rgba(196, 172, 128, 0.94); color: #2a1a0c; }
+body.chrono-theme #current-game-header, body.chrono-theme #records-header { background: #3b2412 !important; color: #e2c070 !important; border-bottom: 1px solid #8f6b1c; }
+body.chrono-theme #scoreboard { background: #e0cfaa !important; border-color: #5a3a1a !important; }
+body.chrono-theme #leaderboard { background: #d4c098 !important; border-color: #5a3a1a !important; }
+body.chrono-theme #history { background: #e6d6b2 !important; color: #2a1a0c; }
+body.chrono-theme #gamehist { background: #dccaa2 !important; color: #2a1a0c; }
+body.chrono-theme #history a, body.chrono-theme #gamehist a { color: #7a4a10; }
+body.chrono-theme #msg_text { background: #efe2c4; color: #2a1a0c; border-color: #8a6a4a; }
+body.chrono-theme .room-btn,
+body.chrono-theme .private-room-btn {
+    background: linear-gradient(to bottom, #8a5f34 0%, #5f3b1c 8%, #3d2410 100%);
+    color: #f0d68a;
+    border: 1px solid #b8901c;
+}
+body.chrono-theme .room-btn:hover, body.chrono-theme .private-room-btn:hover { background: linear-gradient(to bottom, #9c6c3c 0%, #714622 8%, #4a2c14 100%); }
+body.chrono-theme .room-btn font[color="white"] { color: #c9ad78; }
+body.chrono-theme .lobby-btn { background: linear-gradient(to bottom, #e2c46a 0%, #c9a227 8%, #8f6b1c 100%); color: #2a1a0c; border: 1px solid #6e5214; }
+/* the timeline panel, in dim parchment */
+body.chrono-theme #chrono-panel { background: rgba(214, 194, 154, 0.94); border-color: #8f6b1c; color: #2a1a0c; }
+body.chrono-theme .chrono-ticks { color: #5a4528; }
+body.chrono-theme .chrono-date-row { color: #3b2412; }
+body.chrono-theme .ad-slot { background: #c9b48a !important; border-color: #8a6a4a !important; }
+body.chrono-theme .ad-slot div[style*="font-size:10px"] { color: #5a4528 !important; }

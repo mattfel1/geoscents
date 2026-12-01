@@ -118,6 +118,7 @@ const Room = require('./room.js')
 const CONSTANTS = require('../resources/constants.js');
 const helpers = require('../resources/helpers.js');
 const funding = require('./funding.js');
+const chrono = require('./chrono.js');
 funding.setOnChange(() => io.sockets.emit('funding', funding.status()));
 
 // Once the ports are open and the TLS key is read, stop being root, so a bug in the game can never read or change
@@ -329,6 +330,11 @@ var rooms = {
 
 // Populate hall of fame into lobby room
 rooms[CONSTANTS.LOBBY].hall_of_fame = famers;
+// ChronoScents: a standing room for every ChronoScents map (the lobby is shared: on the ChronoScents side it's the
+// same room, shown with the clock instead of the globe)
+Object.keys(MAPS).filter(chrono.isChrono).forEach((citysrc) => {
+    rooms[citysrc] = new Room(chrono.mapOf(citysrc), citysrc, citysrc);
+});
 
 const getHist = () => {
     const publicRoomList = Object.values(rooms).filter(r => r.isPublic);
@@ -344,6 +350,7 @@ const getHist = () => {
         [CONSTANTS.OCEANIA]: rooms[CONSTANTS.OCEANIA].playerCount(),
         [CONSTANTS.DAILY_TRIVIA]: rooms[CONSTANTS.DAILY_TRIVIA].playerCount(),
         [CONSTANTS.DAILY_REGION]: rooms[CONSTANTS.DAILY_REGION].playerCount(),
+        ...Object.fromEntries(Object.keys(MAPS).filter(chrono.isChrono).map(k => [k, rooms[k].playerCount()])),
         _publicRooms: publicRoomList.length,
         _publicPlayers: publicRoomList.reduce((sum, r) => sum + r.playerCount(), 0)
     };
@@ -814,6 +821,12 @@ io.on('connection', (socket) => {
         cb({ ok: true, publicCode, until: funding.supporterUntil(publicCode), name: funding.ownerOfPublic(publicCode) });
     });
 
+    // ChronoScents timeline: final = locked in; otherwise where their slider is (scored at the buzzer if never locked)
+    socket.on('chronoGuess', (guess, final, elapsed) => {
+        const room = playerRooms.get(socket.id);
+        if (room) room.chronoGuess(socket, guess, final === true, elapsed);
+    });
+
     socket.on('drawCommand', (text) => {
         if (playerRooms.has(socket.id)) {
             const room = playerRooms.get(socket.id);
@@ -925,12 +938,12 @@ io.on('connection', (socket) => {
                 }
             }
             rooms[originRoomName].killPlayer(socket);
-            let map = citysrc.replace(" Capitals", "");
+            let map = chrono.mapOf(citysrc).replace(" Capitals", "");
             let roomName = citysrc
             // Update hall of fame
             if (roomName === CONSTANTS.LOBBY) {
                 famers = helpers.loadHallOfFame();
-    funding.setFamers(famers);
+                funding.setFamers(famers);
                 rooms[CONSTANTS.LOBBY].hall_of_fame = famers;
             }
             socket.emit('moved to', map, roomName, citysrc, rooms[citysrc].state);
@@ -999,7 +1012,7 @@ io.on('connection', (socket) => {
             attempts++;
         } while (rooms['public_' + (publicRoomCounter % 100)] && attempts < 100);
         const roomId = 'public_' + (publicRoomCounter % 100);
-        const map = askcitysrc.replace(" Capitals", "");
+        const map = chrono.mapOf(askcitysrc).replace(" Capitals", "");
         var leave_msg = cardOf(info) + sysMsg("has left " + originRoomName + " and created a public room!") + "<br>";
         io.sockets.emit("update messages", originRoomName, leave_msg);
         // Host transfer from origin if needed
@@ -1070,7 +1083,7 @@ io.on('connection', (socket) => {
             room.whisperMessage(socket, "<b>Only the room host (<font color='" + hostColor + "'>" + hostName + "</font>) can change the map.</b><br>", () => {});
             return;
         }
-        const map = askcitysrc.replace(" Capitals", "");
+        const map = chrono.mapOf(askcitysrc).replace(" Capitals", "");
         const info = room.exportPlayer(socket);
         room.map = map;
         room.citysrc = askcitysrc;
@@ -1116,7 +1129,7 @@ io.on('connection', (socket) => {
 
 
         // Convert citysrc to the map that it is played on
-        let map = askcitysrc.replace(" Capitals", "");
+        let map = chrono.mapOf(askcitysrc).replace(" Capitals", "");
 
         if (playerRooms.has(socket.id)) {
             const room = playerRooms.get(socket.id);
@@ -1387,7 +1400,7 @@ function doReset(week, month, year) {
     // since flushRecords reloads from disk first. (Don't skip continent tier: the Capitals maps are continent tier
     // but have no standing room, so they were never being reset.)
     Object.keys(MAPS).forEach(function(value) {
-        const tmp_room = new Room(value.replace(" Capitals", ""), "tmp", value);
+        const tmp_room = new Room(chrono.mapOf(value).replace(" Capitals", ""), "tmp", value);
         tmp_room.flushRecords(week, month, year);
     });
 
