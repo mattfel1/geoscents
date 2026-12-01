@@ -41,6 +41,7 @@ class Player {
         this.clown = '';
         this.supporter = 0; // supporter perks last until this time (ms), see server/funding.js
         this.supporter_code = '';
+        this.lobbySide = 'geo'; // in the lobby: which side their page shows, 'geo' (upstairs) or 'chrono' (downstairs)
 
 
         // Override values based on info map

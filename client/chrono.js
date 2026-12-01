@@ -542,10 +542,9 @@ const drawDoor = (ctx, open, rect, name) => {
         ctx.fill();
     }
 };
-// "3 playing" on a pill at the foot of a door scene (nothing when nobody is)
+// "3 playing" on a pill at the foot of a door scene: everyone on that floor, in its games or its side of the lobby
 const drawFloorCount = (ctx, n) => {
-    if (!n) return;
-    const text = n + ' playing';
+    const text = (n || 0) + ' playing';
     ctx.save();
     ctx.font = 'bold 12px Georgia, serif';
     const w = ctx.measureText(text).width + 16;

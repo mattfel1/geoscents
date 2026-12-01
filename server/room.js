@@ -585,15 +585,20 @@ class Room {
         } else {
             socket.emit('post lobby', helpers.hallJsonToBoard(this.hall_of_fame, activeSupporter));
         }
-        const sortedPlayers = this.sortPlayers();
+        const sortedPlayers = Array.from(this.sortPlayers().values());
         const round = this.round;
-        Array.from(sortedPlayers.values()).forEach(function(player, index) {
-            let you = '';
-            if (player.id === socketId) {
-                you = '*';
-            }
+        const post = (player) => {
+            const you = player.id === socketId ? '*' : '';
             if (player.choseName) socket.emit('post score', player.rank, you + player.getName(), player.color, player.score, player.wins, player.flair ? player.name : '', player.lastRoundPoints, round, player.supporter > Date.now());
-        })
+        };
+        if (this.map === CONSTANTS.LOBBY) {
+            // The lobby is shared by both games: list who's on each side (upstairs GeoScents, downstairs ChronoScents)
+            [['geo', 'Upstairs \u00b7 GeoScents'], ['chrono', 'Downstairs \u00b7 ChronoScents']].forEach(([side, title]) => {
+                const group = sortedPlayers.filter(p => p.choseName && (p.lobbySide || 'geo') === side);
+                socket.emit('post score title', title + ' (' + group.length + ')', true);
+                group.forEach(post);
+            });
+        } else sortedPlayers.forEach(post);
         // Connected but still on the name popup (not counting this viewer, who can see their own popup)
         const pending = Array.from(this.players.values()).filter(p => !p.choseName && p.id !== socketId).length;
         if (pending > 0) socket.emit('post pending', pending);

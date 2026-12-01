@@ -370,7 +370,8 @@ class Scoreboard {
 
     postSpace() {}
 
-    postScoreTitle(citysrc) {
+    // asIs: the title as given (the lobby's "Upstairs · GeoScents (3)"), else "Players in <map>"
+    postScoreTitle(citysrc, asIs) {
         const title = $('<div>').css({
             fontSize: '11px',
             fontWeight: 'bold',
@@ -378,7 +379,7 @@ class Scoreboard {
             textTransform: 'uppercase',
             letterSpacing: '0.5px',
             padding: '6px 4px 2px 4px',
-        }).text('Players in ' + citysrc);
+        }).text(asIs ? citysrc : 'Players in ' + citysrc);
         $('#scoreboard').append(title);
     }
 
@@ -450,16 +451,7 @@ class Scoreboard {
             card.append(flairLine);
             $('#leaderboard').append(card);
         });
-
-        const lobbyTitle = $('<div>').css({
-            fontSize: '11px',
-            fontWeight: 'bold',
-            color: '#555',
-            textTransform: 'uppercase',
-            letterSpacing: '0.5px',
-            padding: '6px 4px 2px 4px',
-        }).text('Players in Lobby');
-        $('#scoreboard').append(lobbyTitle);
+        // (the server follows with the lobby's player list, in upstairs and downstairs groups)
     }
 }
 

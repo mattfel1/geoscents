@@ -609,8 +609,8 @@ $(document).ready(function() {
     socket.on('post group', (category, dict) => {
         scoreboard.postGroup(category, dict)
     });
-    socket.on('post score title', (citysrc) => {
-        scoreboard.postScoreTitle(citysrc)
+    socket.on('post score title', (citysrc, asIs) => {
+        scoreboard.postScoreTitle(citysrc, asIs)
     });
     socket.on('post space', () => {
         scoreboard.postSpace()
@@ -904,6 +904,7 @@ $(document).ready(function() {
         map.chronoLobby = inLobby && chronoView;
         chrono.setRoom(myCitysrc, myMap, inLobby && chronoView);
         if (inLobby) map.drawMap(CONSTANTS.LOBBY);
+        if (inLobby) socket.emit('lobby side', chronoView); // so the lobby list and door counts know which side we're on
         commands.postButtons();
     };
     // The room buttons' way to each lobby view (moving to the lobby first if they're in a game)

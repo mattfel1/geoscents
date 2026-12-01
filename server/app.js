@@ -339,6 +339,8 @@ Object.keys(MAPS).filter(chrono.isChrono).forEach((citysrc) => {
     rooms[citysrc] = new Room(chrono.mapOf(citysrc), citysrc, citysrc);
 });
 
+// How many named players in the lobby are looking at each side of it ('geo' upstairs, 'chrono' downstairs)
+const lobbySideCount = (side) => Array.from(rooms[CONSTANTS.LOBBY].players.values()).filter(p => p.choseName && (p.lobbySide || 'geo') === side).length;
 const getHist = () => {
     const publicRoomList = Object.values(rooms).filter(r => r.isPublic);
     return {
@@ -355,8 +357,8 @@ const getHist = () => {
         [CONSTANTS.DAILY_REGION]: rooms[CONSTANTS.DAILY_REGION].playerCount(),
         ...Object.fromEntries(Object.keys(MAPS).filter(chrono.isChrono).map(k => [k, rooms[k].playerCount()])),
         // how many are playing on each floor (the doors between them show it); the shared lobby counts for neither
-        _geoFloor: Object.values(rooms).filter(r => r.citysrc !== CONSTANTS.LOBBY && !chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0),
-        _chronoFloor: Object.values(rooms).filter(r => chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0),
+        _geoFloor: Object.values(rooms).filter(r => r.citysrc !== CONSTANTS.LOBBY && !chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0) + lobbySideCount('geo'),
+        _chronoFloor: Object.values(rooms).filter(r => chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0) + lobbySideCount('chrono'),
         _publicRooms: publicRoomList.length,
         _publicPlayers: publicRoomList.reduce((sum, r) => sum + r.playerCount(), 0)
     };
@@ -924,6 +926,18 @@ io.on('connection', (socket) => {
             room.redrawMap(socket);
         }
     });
+    // Which side of the lobby this page shows (client.js applySide): sorts the lobby's player list and the door counts
+    socket.on('lobby side', (chronoSide) => {
+        const room = playerRooms.get(socket.id);
+        if (!room || room !== rooms[CONSTANTS.LOBBY] || !room.players.has(socket.id)) return;
+        const side = chronoSide === true ? 'chrono' : 'geo';
+        const player = room.players.get(socket.id);
+        if (player.lobbySide === side) return;
+        player.lobbySide = side;
+        room.drawScorePanel();
+        io.sockets.emit('update counts', getHist());
+    });
+
     socket.on('moveTo', (citysrc) => {
         if (typeof citysrc !== 'string' || !rooms.hasOwnProperty(citysrc)) return;
         if (playerRooms.has(socket.id)) {
