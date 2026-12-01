@@ -19,7 +19,7 @@ const TEXT = {
         "Records for current map shown here",
         "Chat here",
         "See game history here",
-        "Each game has 11 rounds. Lock in within the first 6 seconds for full points.  Good luck!"
+        "Each game has 11 rounds. Lock in within the first 6 seconds for full points, or get it exactly right (the year, and the day for the bonus) for full points any time.  Good luck!"
     ],
 };
 

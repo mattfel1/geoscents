@@ -9,7 +9,7 @@ const MAPS = require('../resources/maps.json');
 const DATES = require('../resources/chrono_dates.js');
 
 const DURATION = 12; // seconds per round (sliding takes a moment longer than clicking a map)
-const FULL_CREDIT_SECONDS = 6; // answering in the first half of the round gets full credit
+const FULL_CREDIT_SECONDS = 6; // answering in the first half of the round gets full credit (exact answers: always)
 // Every round is worth up to 600, like a perfect click in GeoScents, so a perfect game is still 6600. On rounds with
 // a known date, 100 of those are for the date (and 500 for the year); otherwise all 600 are for the year.
 const MAX_POINTS = 600;
@@ -155,27 +155,29 @@ const timeFactor = (secondsLeft) => {
 };
 
 // Points for a guess: { points, yearPoints, bonus, off }. guess = { year, doy } (doy: day of year 0-364, optional)
+// Exactness is never penalised for time (typing in an exact date takes a while): the exact year (or inside the event's
+// span) keeps its full year points, and the exact day (or the right month, for month-only events) with the exact year
+// keeps the full date bonus. Anything less loses points the longer it took (timeFactor).
 const score = (event, guess, secondsLeft, citysrc) => {
     if (!guess || typeof guess.year !== 'number') return { points: 0, yearPoints: 0, bonus: 0, off: null };
     const scale = rangeOf(citysrc).scale;
     const off = yearsOff(event, guess.year);
     const yearPoints = (event.month ? MAX_POINTS - MAX_BONUS : MAX_POINTS) * Math.exp(-off / scale);
     let bonus = 0;
+    let dateExact = false;
     if (event.month && typeof guess.doy === 'number') {
         const target = dayOfYear(event.month, event.day);
         const diff = Math.abs(guess.doy - target);
         const daysOff = Math.min(diff, 365 - diff); // Dec 31 is next to Jan 1
         // Exact day (or the right month, for month-only events) gets the full bonus
         const closeness = event.day ? Math.exp(-daysOff / 15) : Math.max(0, 1 - Math.max(0, daysOff - 15) / 45);
+        dateExact = off === 0 && (event.day ? daysOff === 0 : daysOff <= 15);
         bonus = MAX_BONUS * closeness * Math.exp(-off / (scale / 4)); // the year has to be close too
     }
     const factor = timeFactor(secondsLeft);
-    return {
-        points: Math.floor((yearPoints + bonus) * factor),
-        yearPoints: Math.floor(yearPoints * factor),
-        bonus: Math.floor(bonus * factor),
-        off,
-    };
+    const year = Math.floor(yearPoints * (off === 0 ? 1 : factor));
+    const date = Math.floor(bonus * (dateExact ? 1 : factor));
+    return { points: year + date, yearPoints: year, bonus: date, off };
 };
 
 // A guess from the client: { year, doy } with year inside the map's range (and never 0)

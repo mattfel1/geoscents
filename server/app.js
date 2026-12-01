@@ -193,6 +193,9 @@ app.post('/kofi', (req, res) => {
 // Old feedback inbox (nothing on the site posts here any more). Logged, never echoed back (echoing it as HTML let a
 // link run scripts on geoscents.net), capped in size and rate-limited per IP so it can't be used to fill the disk.
 const feedbackPosts = new Map(); // ip -> [timestamps in the last hour]
+// /feedback in chat is pushed to the phone (Pushover), capped so a spammer can't flood it (it's all logged regardless)
+const FEEDBACK_PUSHES = 10;
+let feedbackPushes = [];
 app.post('/', (req, res) => {
     const msg = req.body && req.body['msg'];
     if (typeof msg !== 'string' || !msg.trim()) return res.status(400).type('text/plain').send('Expected a msg field');
@@ -351,6 +354,9 @@ const getHist = () => {
         [CONSTANTS.DAILY_TRIVIA]: rooms[CONSTANTS.DAILY_TRIVIA].playerCount(),
         [CONSTANTS.DAILY_REGION]: rooms[CONSTANTS.DAILY_REGION].playerCount(),
         ...Object.fromEntries(Object.keys(MAPS).filter(chrono.isChrono).map(k => [k, rooms[k].playerCount()])),
+        // how many are playing on each floor (the doors between them show it); the shared lobby counts for neither
+        _geoFloor: Object.values(rooms).filter(r => r.citysrc !== CONSTANTS.LOBBY && !chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0),
+        _chronoFloor: Object.values(rooms).filter(r => chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0),
         _publicRooms: publicRoomList.length,
         _publicPlayers: publicRoomList.reduce((sum, r) => sum + r.playerCount(), 0)
     };
@@ -1306,6 +1312,12 @@ io.on('connection', (socket) => {
                     room.distributeMessage(socket, new_sent_msg, cb);
                     room.whisperMessage(socket, "<i>Your feedback has been noted!  Thank you for playing and commenting!</i><br>", cb);
                     helpers.logFeedback("Message passed by " + socket.handshake.address + " " + info['name'] + ": " + msg);
+                    // and to the phone (this used to be an incron job on the old droplet), at most FEEDBACK_PUSHES an hour
+                    feedbackPushes = feedbackPushes.filter(time => Date.now() - time < 60 * 60 * 1000);
+                    if (feedbackPushes.length < FEEDBACK_PUSHES) {
+                        feedbackPushes.push(Date.now());
+                        helpers.push("GeoScents feedback from " + (info['raw_name'] || info['name']) + " in " + room.roomName + ": " + msg.replace(/^\s*\/feedback\s*/i, '').slice(0, 600));
+                    }
                 } else if (isOptOut) {
                     room.whisperMessage(socket, "<i>Your IP address has been masked.  Thank you for playing the game!  Type /public if you want to opt-in!</i><br>", cb);
                     room.players.get(socket.id).optOut = true;

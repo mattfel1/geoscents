@@ -584,8 +584,10 @@
     0% { background-position: 100% 0; }
     70%, 100% { background-position: 0% 0; }
 }
+/* "Reduce motion" (an OS setting, common on Macs): no sweep, but keep the shine, still, across the middle */
 @media (prefers-reduced-motion: reduce) {
-    .supporter-card, .supporter-row { animation: none; }
+    .supporter-card { animation: none; background-position: 50% 0; }
+    .supporter-row { animation: none; background-position: 50% 0 !important; }
 }
 
 /* Ad checkbox, meter and Donate button rows (name popup and bottom bar) */
@@ -622,7 +624,7 @@
     animation: gold-shimmer 2.6s ease-in-out infinite;
 }
 .donate-pill:hover { background-color: #f7d65e; box-shadow: 0 0 0 1px #e2b93b, 0 0 11px rgba(201, 162, 39, 1); }
-@media (prefers-reduced-motion: reduce) { .donate-pill { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .donate-pill { animation: none; background-position: 50% 0; } }
 .privacy-link { font-size: 12px; color: #888; margin-left: 12px; vertical-align: middle; }
 
 /* Donate popup */
@@ -791,10 +793,13 @@ img.coin-piece { object-fit: cover; }
 /* Each guess: an arrow under the track pointing up at the year, in the player's colour, with the name below */
 .chrono-guess { position: absolute; top: 31px; width: 0; --row: 0; }
 .chrono-arrow { position: absolute; left: -7px; top: 0; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid var(--c); filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8)); }
-.chrono-guess.you .chrono-arrow { left: -10px; border-left-width: 10px; border-right-width: 10px; border-bottom-width: 16px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+/* Your own guess: above the track, a bigger arrow pointing down, your name and year in a pill above it */
+.chrono-marks .chrono-guess.you { top: 15px; }
+.chrono-date-marks .chrono-guess.you { top: 8px; }
+.chrono-guess.you .chrono-arrow { left: -9px; top: -13px; border-left-width: 9px; border-right-width: 9px; border-bottom: 0; border-top: 14px solid var(--c); filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.chrono-guess.you span { top: auto; bottom: 15px; z-index: 3; font-size: 13px; padding: 0 8px; border-radius: 10px; border: 2px solid var(--c); background: #fff; text-shadow: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
 .chrono-stem { position: absolute; left: -1px; top: 11px; width: 2px; height: calc(var(--row) * 15px); background: var(--c); opacity: 0.7; }
 .chrono-guess span { position: absolute; top: calc(13px + var(--row) * 15px); left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: bold; color: var(--c); text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff; }
-.chrono-guess.you span { text-decoration: underline; } /* same rows as everyone, so labels line up */
 .chrono-lock { flex: none; margin-bottom: 4px; background: #3b2412; color: #fff3c4; border: 2px solid #c9a227; border-radius: 20px; font: bold 18px Georgia, serif; padding: 8px 20px; cursor: pointer; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); }
 .chrono-lock:hover { background: #5a3518; }
 #chrono-panel.locked .chrono-lock { background: #2a6e2a; border-color: #8fd18f; cursor: default; }

@@ -696,6 +696,39 @@ class Room {
         helpers.recordGuesses(this.map, Geography.stringifyTarget(this.target, this.citysrc).string, this.target['city'], this.target['admin_name'], this.target['country'], this.target['iso2'], ips, dists, times, lats, lons, this.target['lat'], this.target['lng'], CONSTANTS.makeLink(this.target), false);
     }
 
+    // ChronoScents guesses, for a future crowd view and a better Average Joe: one JSON line per round in
+    // /scratch/chrono_guesses/<map>.jsonl (kept apart from the GeoScents guess files and their nightly merge). No names
+    // or IPs; players who opted out of logging are left out. secs = seconds into the round they answered (the full
+    // round if they never locked in and their slider was taken at the buzzer).
+    recordChronoGuesses() {
+        const event = this.target;
+        const guesses = Array.from(this.players.values())
+            .filter(p => p.chronoResult && p.chronoResult.target === event && !p.optOut)
+            .map(p => {
+                const g = { year: p.chronoResult.guess.year, secs: Math.round((chrono.DURATION - p.chronoResult.secondsLeft) * 10) / 10, locked: p.chronoResult.locked };
+                if (typeof p.chronoResult.guess.doy === 'number') g.doy = p.chronoResult.guess.doy;
+                return g;
+            });
+        if (!guesses.length) return;
+        const line = {
+            t: new Date().toISOString(),
+            room: this.roomName === this.citysrc ? undefined : 'custom',
+            event: event.city,
+            year: event.year,
+            end: event.end,
+            month: event.month,
+            day: event.day,
+            guesses,
+        };
+        const dir = '/scratch/chrono_guesses';
+        fs.mkdir(dir, { recursive: true }, (err) => {
+            if (err) return console.log('chrono guesses: ' + err.message);
+            fs.appendFile(dir + '/' + this.citysrc.replace(/[^A-Za-z0-9]+/g, '_') + '.jsonl', JSON.stringify(line) + '\n', (e) => {
+                if (e) console.log('chrono guesses: ' + e.message);
+            });
+        });
+    }
+
     flushGuesses() {
         helpers.flushGuesses(this.map)
     }
@@ -1157,6 +1190,7 @@ class Room {
                 if (this.recorded == false && this.timer <= 4) {
                     this.recorded = true
                     if (!chrono.isChrono(this.citysrc)) this.recordGuesses()
+                    else this.recordChronoGuesses()
                 }
                 let rounds = CONSTANTS.GAME_ROUNDS;
                 if (process.env.DEBUG_MODE)
@@ -1315,7 +1349,8 @@ class Room {
                 secondsLeft = 0;
             }
             const result = chrono.score(event, guess, secondsLeft, this.citysrc);
-            player.chronoResult = guess ? Object.assign({ guess }, result) : null;
+            // (locked/secondsLeft/target are for recordChronoGuesses)
+            player.chronoResult = guess ? Object.assign({ guess, locked: !!player.clicked, secondsLeft, target: event }, result) : null;
             const points = result.points;
             player.score = Math.floor(player.score + points);
             player.lastRoundPoints = points;

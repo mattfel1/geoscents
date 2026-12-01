@@ -65,9 +65,31 @@ const layoutRows = (container, entries, maxRows) => {
 };
 
 // Everyone's guesses on a track: arrows under it pointing up, names below in rows (a thin line joins a name to its
-// arrow when it had to drop a row). items: [{ pct, label, color, you }]. Returns the number of rows of names.
+// arrow when it had to drop a row). Your own is above the track instead, pointing down, so it's easy to find.
+// items: [{ pct, label, color, you }]. Returns the number of rows of names (under the track).
 const placeArrows = (container, items) => {
-    const entries = items.map((g) => {
+    const yours = items.find(g => g.you);
+    if (yours) {
+        const dot = document.createElement('div');
+        dot.className = 'chrono-guess you';
+        dot.style.left = yours.pct + '%';
+        dot.style.setProperty('--c', yours.color);
+        dot.innerHTML = '<i class="chrono-arrow"></i>';
+        const label = document.createElement('span');
+        label.textContent = yours.label;
+        dot.appendChild(label);
+        container.appendChild(dot);
+        // keep clear of the answer's label, which is above the track too: if they'd overlap, lift yours over it
+        const truth = container.querySelector('.chrono-truth-label');
+        if (truth) {
+            const a = label.getBoundingClientRect(),
+                b = truth.getBoundingClientRect();
+            const zoom = a.height / (label.offsetHeight || a.height || 1); // the page may be CSS-zoomed
+            if (a.left < b.right + 4 && b.left < a.right + 4 && a.top < b.bottom && b.top < a.bottom)
+                label.style.transform = 'translate(-50%, ' + (-(a.bottom - b.top + 3) / zoom) + 'px)';
+        }
+    }
+    const entries = items.filter(g => !g.you).map((g) => {
         const dot = document.createElement('div');
         dot.className = 'chrono-guess' + (g.you ? ' you' : '');
         dot.style.left = g.pct + '%';
@@ -520,6 +542,29 @@ const drawDoor = (ctx, open, rect, name) => {
         ctx.fill();
     }
 };
+// "3 playing" on a pill at the foot of a door scene (nothing when nobody is)
+const drawFloorCount = (ctx, n) => {
+    if (!n) return;
+    const text = n + ' playing';
+    ctx.save();
+    ctx.font = 'bold 12px Georgia, serif';
+    const w = ctx.measureText(text).width + 16;
+    const x = (SCENE_W - w) / 2,
+        y = SCENE_H - 24;
+    ctx.fillStyle = 'rgba(30, 18, 8, 0.82)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, 18, 9);
+    else ctx.rect(x, y, w, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#c9a227';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#f2d27a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, SCENE_W / 2, y + 9.5);
+    ctx.restore();
+};
 const BASEMENT_DOOR = { x0: OPEN.x0, y0: OPEN.y0, w: OPEN.x1 - OPEN.x0, h: NEAR.y - 4 - OPEN.y0 };
 const TOP_DOOR = { x0: FAR_UP.x0, y0: FAR_UP.y0, w: FAR_UP.x1 - FAR_UP.x0, h: FAR_UP.y1 - FAR_UP.y0 };
 
@@ -563,6 +608,7 @@ class Chrono {
         this.hooks = hooks;
         this.room = CONSTANTS.LOBBY;
         this.hintShown = false; // the "drag me" hint shows in the first round after the page connects, then never
+        this.floorCounts = { geo: 0, chrono: 0 }; // players on each floor, shown on the doors
         this.mode = 'hidden'; // 'lobby' (small clock to click), 'pregame' (big clock), 'hidden'
         this.round = null;
         this.locked = false;
@@ -620,12 +666,19 @@ class Chrono {
             this.globeCtx.clearRect(0, 0, SCENE_W, SCENE_H);
             this.topDoorOpen = (this.topDoorOpen || 0) + ((this.globeHover ? 1 : 0) - (this.topDoorOpen || 0)) * 0.25;
             drawUpstairs(this.globeCtx, this.topDoorOpen, this.hooks.drawGlobe);
+            drawFloorCount(this.globeCtx, this.floorCounts.geo);
             return;
         }
         drawDownstairs(ctx, Date.now(), this.hover);
         // the door swings open while hovered, and shut again after
         this.doorOpen = (this.doorOpen || 0) + ((this.hover ? 1 : 0) - (this.doorOpen || 0)) * 0.25;
         drawDoor(ctx, this.doorOpen, BASEMENT_DOOR, 'ChronoScents');
+        drawFloorCount(ctx, this.floorCounts.chrono);
+    }
+
+    // How many are playing on each floor (server getHist): shown on the door to that floor
+    setFloorCounts(geo, chronoCount) {
+        this.floorCounts = { geo, chrono: chronoCount };
     }
 
     // Where the player is (and whether a game is between rounds): which clock and panel to show

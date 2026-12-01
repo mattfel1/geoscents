@@ -690,6 +690,7 @@ $(document).ready(function() {
 
     const commands = new Commands(socket);
     socket.on('update counts', (newdict) => {
+        if (chronoReady()) chronoReady().setFloorCounts(newdict._geoFloor || 0, newdict._chronoFloor || 0);
         if (!booted) {
             commands.updateCounts(newdict);
             commands.postButtons();
