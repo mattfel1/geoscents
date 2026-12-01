@@ -9,6 +9,8 @@ const Player = require('./player.js');
 const records = require('./records.js');
 const crowd = require('./crowd.js');
 const funding = require('./funding.js');
+const chrono = require('./chrono.js');
+const isLobbyName = (name) => name === CONSTANTS.LOBBY;
 const activeSupporter = (code) => funding.supporterUntil(code) > Date.now();
 const helpers = require('../resources/helpers.js');
 const fs = require('fs')
@@ -65,7 +67,7 @@ class Room {
         this.allRecord;
         this.loadRecords();
         this.createJoe('');
-        this.hasJoe = roomName != CONSTANTS.LOBBY && !process.env.DEBUG_MODE;
+        this.hasJoe = !isLobbyName(roomName) && !process.env.DEBUG_MODE;
         this.recorded = false; // Toggle for making sure we only record once per reveal_state
         this.hall_of_fame; // Keep hall of fame in-memory if this is the lobby
         this.gameHistory = [];
@@ -400,6 +402,7 @@ class Room {
     }
 
     playerClicked(socket, playerClick) {
+        if (chrono.isChrono(this.citysrc)) return; // ChronoScents is played on the timeline, not the map
         if (this.players.has(socket.id) || socket == this.joe.id) {
             let player;
             if (socket == this.joe.id) player = this.joe;
@@ -633,6 +636,7 @@ class Room {
         let playersToScore = Array.from(this.players.values());
         if (this.hasJoe)
             playersToScore.push(this.joe);
+        if (chrono.isChrono(this.citysrc)) return this.updateChronoScores(playersToScore);
         const cityKey = Geography.stringifyTarget(this.target, this.citysrc).string;
         Array.from(playersToScore).forEach(function(player) {
             const merc = Geography.geoToPixel(map, parseFloat(target['lat']), parseFloat(target['lng']));
@@ -737,19 +741,8 @@ class Room {
         Room.broadcastAnswer(socket, answer['row'], answer['col']);
     }
 
-    async drawPhoto(socket, curtarget) {
-        const answer = Geography.geoToPixel(this.map, curtarget['lat'], curtarget['lng']);
-        const coords = {
-            'row': answer['row'],
-            'col': answer['col']
-        };
-
-        if ('img_link' in curtarget && curtarget['img_link'] !== '') {
-            socket.emit('draw photo', coords, curtarget['img_link']);
-            return;
-        }
-
-        // Build primary title (with country/state for disambiguation)
+    // The Wikipedia key a target's photo is cached under (helpers.imgCache), and fallback titles to try
+    photoTitles(curtarget) {
         const cityName = curtarget['city_ascii'] || curtarget['city'];
         let part2 = curtarget['country'] ? '%2C+' + curtarget['country'] : '';
         if (curtarget['country'] === 'USA' || curtarget['country'] === 'United States')
@@ -759,19 +752,28 @@ class Room {
             const parts = curtarget['wiki'].split('/');
             primaryTitle = decodeURIComponent(parts[parts.length - 1].split('#')[0]);
         }
-        primaryTitle = primaryTitle.replace('\u2019', '');
-
+        primaryTitle = primaryTitle.replace('’', '');
         // Fallback title: city name only (+ state for US), no country
         const fallbackPart2 = (curtarget['country'] === 'USA' || curtarget['country'] === 'United States') ?
             '%2C+' + curtarget['admin_name'] : '';
         const fallbackTitle = (cityName + fallbackPart2).split(' ').join('_');
+        // Last try: the name without anything in parentheses ("Battle of Marathon (490 BC, ...)" -> "Battle of Marathon")
+        const plainTitle = cityName.replace(/\s*\([^)]*\)/g, '').trim().split(' ').join('_');
+        return { primaryTitle, fallbackTitle, plainTitle };
+    }
 
+    // A target's photo URL if it's already known (its own link, or cached), without looking anything up
+    knownPhoto(curtarget) {
+        if (curtarget['img_link']) return curtarget['img_link'];
+        return helpers.imgCache[this.photoTitles(curtarget).primaryTitle] || '';
+    }
+
+    // A target's photo URL (its own link, else looked up on Wikipedia and cached; null if there's none)
+    async photoUrl(curtarget) {
+        if ('img_link' in curtarget && curtarget['img_link'] !== '') return curtarget['img_link'];
+        const { primaryTitle, fallbackTitle, plainTitle } = this.photoTitles(curtarget);
         // Check cache first (null = confirmed no image, undefined = never tried)
-        if (primaryTitle in helpers.imgCache) {
-            if (helpers.imgCache[primaryTitle] !== null)
-                socket.emit('draw photo', coords, helpers.imgCache[primaryTitle]);
-            return;
-        }
+        if (primaryTitle in helpers.imgCache) return helpers.imgCache[primaryTitle];
 
         const wikiThumb = async (title) => {
             const url = 'https://en.wikipedia.org/w/api.php?' + new URLSearchParams({
@@ -789,19 +791,26 @@ class Room {
         };
 
         let found = null;
-        try {
-            found = await wikiThumb(primaryTitle);
-            if (!found) found = await wikiThumb(fallbackTitle);
-        } catch (e) {
+        for (const title of [primaryTitle, fallbackTitle, plainTitle]) {
+            if (found || !title) break;
             try {
-                found = await wikiThumb(fallbackTitle);
-            } catch (e2) {}
+                found = await wikiThumb(title);
+            } catch (e) {}
         }
 
         // Cache result (null means no image — don't retry next time)
         helpers.imgCache[primaryTitle] = found;
         helpers.saveImgCache();
+        return found;
+    }
 
+    async drawPhoto(socket, curtarget) {
+        const answer = Geography.geoToPixel(this.map, curtarget['lat'], curtarget['lng']);
+        const coords = {
+            'row': answer['row'],
+            'col': answer['col']
+        };
+        const found = await this.photoUrl(curtarget);
         if (found) socket.emit('draw photo', coords, found);
     }
 
@@ -874,22 +883,48 @@ class Room {
             socket.emit('draw begin', citysrc.toUpperCase(), this.timer, round, allgrind);
         } else if (this.state === CONSTANTS.GUESS_STATE) {
             const thisTarget = Geography.stringifyTarget(this.target, this.citysrc);
-            const citystring = thisTarget['string'];
+            const citystring = chrono.isChrono(this.citysrc) ? chrono.displayName(this.target) : thisTarget['string'];
             const iso2 = this.target['iso2']
             capital = "";
             if (thisTarget['majorcapital']) capital = "(* COUNTRY CAPITAL)";
             if (thisTarget['minorcapital']) capital = "(† MINOR CAPITAL)";
             socket.emit('fresh map', map);
             socket.emit('draw guess city', citystring, capital, iso2, round);
+            if (chrono.isChrono(this.citysrc)) {
+                const where = Geography.geoToPixel(this.map, parseFloat(this.target['lat']), parseFloat(this.target['lng']));
+                socket.emit('chrono round', chrono.roundInfo(this.target, this.citysrc), where);
+                // Look the photo up now so it's ready (and already in the page's cache) at the reveal
+                this.photoUrl(this.target).then((url) => {
+                    if (url) socket.emit('preload photo', url);
+                }).catch(() => {});
+            }
         } else if (this.state === CONSTANTS.REVEAL_STATE) {
             const thisTarget = Geography.stringifyTarget(this.target, this.citysrc);
-            const citystring = thisTarget['string'];
+            const citystring = chrono.isChrono(this.citysrc) ? chrono.displayName(this.target) : thisTarget['string'];
             const iso2 = this.target['iso2']
             capital = "";
             if (thisTarget['majorcapital']) capital = "(* COUNTRY CAPITAL)";
             if (thisTarget['minorcapital']) capital = "(† MINOR CAPITAL)";
             socket.emit('fresh map', map);
             socket.emit('draw reveal city', citystring, capital, iso2, round);
+            if (chrono.isChrono(this.citysrc)) {
+                // The answer and everyone's guesses on the timeline, plus the usual reveal box on the map
+                const where = Geography.geoToPixel(this.map, parseFloat(this.target['lat']), parseFloat(this.target['lng']));
+                const everyone = Array.from(this.players.values()).concat(this.hasJoe ? [this.joe] : []);
+                const guesses = everyone.filter(p => p.choseName !== false && p.chronoResult).map(p => ({
+                    name: p.name,
+                    color: p.color,
+                    year: p.chronoResult.guess.year,
+                    doy: p.chronoResult.guess.doy,
+                    points: p.chronoResult.points,
+                    yearPoints: p.chronoResult.yearPoints,
+                    datePoints: p.chronoResult.bonus,
+                    you: p.id === socket.id,
+                }));
+                socket.emit('chrono reveal', chrono.answerInfo(this.target), guesses, where);
+                this.drawPhoto(socket, this.target).catch(() => {});
+                return; // (points show in the timeline's answer badge, not the usual box, which the timeline would cover)
+            }
             // Where past players clicked for this city (drawn under this round's dots) and the share you beat
             const player = this.players.get(socket.id);
             const distance = player && player.clicked && player.geoError < 999999 ? player.geoError : null;
@@ -927,6 +962,14 @@ class Room {
     }
 
     processJoe() {
+        if (chrono.isChrono(this.citysrc)) {
+            if (!this.joe.clicked && this.timer <= this.joeTime && this.state === CONSTANTS.GUESS_STATE) {
+                this.joe.clicked = true;
+                this.joe.clickedAt = Math.max(this.timer, 0);
+                this.joe.chronoGuess = this.joeChronoGuess;
+            }
+            return;
+        }
         if (!this.joe.clicked && this.timer <= this.joeTime) {
             const joeGeo = Geography.geoToPixel(this.map, this.joeLat, this.joeLon);
             const playerClick = {
@@ -969,6 +1012,7 @@ class Room {
     }
 
     revealStudy() {
+        const photoOf = (target) => this.knownPhoto(target);
         let citysrc = this.citysrc;
         let map = this.map;
         let gameHistory = this.gameHistory;
@@ -977,7 +1021,7 @@ class Room {
             // Reveal points of previous game
             gameHistory.forEach(function(target) {
                 const thisTarget = Geography.stringifyTarget(target, citysrc);
-                const citystring = thisTarget['string'];
+                const citystring = chrono.isChrono(citysrc) ? chrono.displayName(target) : thisTarget['string'];
                 const iso2 = target['iso2']
                 let capital = "";
                 if (thisTarget['majorcapital']) capital = "(* COUNTRY CAPITAL)";
@@ -987,13 +1031,15 @@ class Room {
                 socket.emit('draw study city', target, citystring, capital, iso2, answer['row'], answer['col']);
             })
             socket.emit('draw prepare', citysrc.toUpperCase(), -1);
+            // ChronoScents: the game's events on the timeline too (hover for the photo, click for Wikipedia)
+            if (chrono.isChrono(citysrc) && gameHistory.length) socket.emit('chrono study', chrono.studyItems(gameHistory, citysrc, photoOf));
         });
     }
 
     fsm() {
         // Game flow state machine
         this.decrementTimer();
-        if (this.roomName === CONSTANTS.LOBBY) {
+        if (isLobbyName(this.roomName)) {
             this.timerColor = CONSTANTS.LOBBY_COLOR;
             this.state = CONSTANTS.LOBBY_STATE;
             // (the lobby globe animation runs in the browser now, see client.js)
@@ -1013,7 +1059,7 @@ class Room {
                 reveal_duration = CONSTANTS.REVEAL_DURATION_GRIND;
             }
 
-            if (this.numPlayers() === 0 && this.roomName !== CONSTANTS.LOBBY) {
+            if (this.numPlayers() === 0 && !isLobbyName(this.roomName)) {
                 this.timerColor = CONSTANTS.LOBBY_COLOR;
                 this.state = CONSTANTS.IDLE_STATE;
                 this.removePoppers();
@@ -1052,7 +1098,13 @@ class Room {
             } else if (this.state === CONSTANTS.SETUP_STATE) {
                 let mapname;
                 [this.target, this.blacklist] = Geography.randomCity(this.citysrc, this.blacklist, this.played_targets);
-                [this.joeTime, this.joeLat, this.joeLon] = helpers.joeData(this.map, Geography.stringifyTarget(this.target, this.citysrc).string);
+                if (chrono.isChrono(this.citysrc)) {
+                    // ChronoScents' Average Joe guesses a plausible year a few seconds in
+                    this.joeTime = 2 + Math.random() * 6;
+                    this.joeChronoGuess = chrono.joeGuess(this.target, this.citysrc);
+                } else {
+                    [this.joeTime, this.joeLat, this.joeLon] = helpers.joeData(this.map, Geography.stringifyTarget(this.target, this.citysrc).string);
+                }
                 this.timerColor = CONSTANTS.GUESS_COLOR;
                 Array.from(this.players.values()).forEach((p, id) => {
                     p.reset()
@@ -1061,7 +1113,7 @@ class Room {
                 this.playedCities[this.round] = this.target;
                 this.clearStudyPoints()
                 this.played_targets.push(Geography.stringifyTarget(this.target, this.citysrc)['string'])
-                this.stateTransition(CONSTANTS.GUESS_STATE, CONSTANTS.GUESS_DURATION);
+                this.stateTransition(CONSTANTS.GUESS_STATE, chrono.isChrono(this.citysrc) ? chrono.DURATION : CONSTANTS.GUESS_DURATION);
             } else if (this.state === CONSTANTS.GUESS_STATE) {
                 if (this.allReboot()) {
                     if (this.hasJoe) this.joe.deepReset(this.players.values().size);
@@ -1104,13 +1156,18 @@ class Room {
                 // Record in the middle of the reveal_state
                 if (this.recorded == false && this.timer <= 4) {
                     this.recorded = true
-                    this.recordGuesses()
+                    if (!chrono.isChrono(this.citysrc)) this.recordGuesses()
                 }
                 let rounds = CONSTANTS.GAME_ROUNDS;
                 if (process.env.DEBUG_MODE)
                     rounds = CONSTANTS.DEBUG_GAME_ROUNDS;
 
                 if (this.timer <= 0 && this.round + 1 >= rounds) {
+                    // ChronoScents keeps no guess files, so log each finished game to see how much it's played
+                    if (chrono.isChrono(this.citysrc)) {
+                        const scores = Array.from(this.players.values()).filter(p => p.choseName).map(p => p.score);
+                        helpers.log('Chrono game finished in ' + this.roomName + ' (' + this.citysrc + '): ' + scores.length + ' players, scores ' + scores.join(','));
+                    }
                     this.round = 0;
                     this.stateTransition(CONSTANTS.PREPARE_GAME_STATE, CONSTANTS.PREPARE_GAME_DURATION);
                     this.revealStudy();
@@ -1200,6 +1257,16 @@ class Room {
 
     historyRound(round, thisTarget) {
         const room = this.roomName;
+        if (chrono.isChrono(this.citysrc)) {
+            const answer = chrono.answerInfo(this.target);
+            const header = "<b>Round " + round + "</b>: <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"" + CONSTANTS.makeLink(this.target) + "\">" +
+                chrono.displayName(this.target) + "</a>: <b>" + answer.label + "</b>";
+            this.clients.forEach((socket) => {
+                socket.emit('add history', room, header);
+                socket.emit('add history', room, "<br>");
+            });
+            return;
+        }
         let star = "";
         if (thisTarget['majorcapital']) star = "*";
         if (thisTarget['minorcapital']) star = "†";
@@ -1211,6 +1278,64 @@ class Room {
             socket.emit('add history', room, "<br>");
         });
     }
+    // ChronoScents: a guess from the timeline. Drafts (slider moves) are kept so a player who never locks in is
+    // scored at the buzzer; a locked-in guess is final, like a map click.
+    chronoGuess(socket, raw, final, elapsed) {
+        if (!chrono.isChrono(this.citysrc) || this.state !== CONSTANTS.GUESS_STATE) return;
+        const player = this.players.get(socket.id);
+        const guess = chrono.cleanGuess(raw, this.citysrc);
+        if (!player || !guess || player.clicked) return;
+        player.consecutiveSecondsInactive = 0;
+        player.consecutiveRoundsInactive = 0;
+        if (!final) {
+            player.chronoDraft = guess;
+            return;
+        }
+        player.clicked = true;
+        player.chronoGuess = guess;
+        // Same lag credit as map clicks (see playerClicked)
+        let credit = 0;
+        if (typeof elapsed === 'number' && isFinite(elapsed) && elapsed >= 0) {
+            const serverElapsed = chrono.DURATION - this.timer;
+            const cap = Math.min(CONSTANTS.MAX_LAG_CREDIT, (socket.data && socket.data.rtt || 0) + 0.03);
+            credit = Math.max(0, Math.min(cap, serverElapsed - elapsed));
+        }
+        player.clickedAt = Math.min(chrono.DURATION, Math.max(this.timer + credit, 0));
+        socket.emit('chrono locked', guess);
+    }
+
+    // ChronoScents scoring (instead of map distance): see server/chrono.js
+    updateChronoScores(playersToScore) {
+        const event = this.target;
+        playersToScore.forEach((player) => {
+            let guess = player.clicked ? player.chronoGuess : null;
+            let secondsLeft = player.clickedAt;
+            if (!guess && player.chronoDraft) { // never locked in: their slider counts, at the buzzer
+                guess = player.chronoDraft;
+                secondsLeft = 0;
+            }
+            const result = chrono.score(event, guess, secondsLeft, this.citysrc);
+            player.chronoResult = guess ? Object.assign({ guess }, result) : null;
+            const points = result.points;
+            player.score = Math.floor(player.score + points);
+            player.lastRoundPoints = points;
+            const left = Math.floor(secondsLeft * 10) / 10;
+            let line = '<span class="h-miss">did not guess</span>';
+            if (guess) {
+                const date = event.month && guess.doy !== undefined ? ', ' + chrono.doyLabel(guess.doy) : '';
+                line = '<span class="h-num"><b>' + points + '</b> pts</span>' +
+                    '<span class="h-num">' + result.off + ' yrs off</span>' +
+                    '<span class="h-num">' + left + 's left</span>' +
+                    '<span class="h-crowd">guessed ' + chrono.yearLabel(guess.year) + date +
+                    (event.month ? ' &middot; +' + result.yearPoints + ' year &middot; +' + result.bonus + ' day' : '') + '</span>';
+            }
+            this.historyScore(player, line);
+            this.updateHistory(player, this.round, player.score, points, left, guess ? result.off : 'x', event, 'yrs');
+        });
+        this.historyRound(this.round + 1, Geography.stringifyTarget(this.target, this.citysrc));
+        this.gameHistory.push(this.target);
+    }
+
     historyScore(player, score) {
         const room = this.roomName;
         const isBot = player.name.startsWith('Average ');

@@ -15,8 +15,18 @@ let ALLCITIES = new Map()
 
 requireFunc = typeof __webpack_require__ === "function" ? __non_webpack_require__ : require;
 Object.keys(MAPS).forEach(function(value) {
+    if (MAPS[value]['tier'] === 'chrono') return; // built from their GeoScents map below
     let list = requireFunc('../resources/databases/' + value.toLowerCase().replace(/ /g, "").replace(".", "") + '.js').CITIES;
     ALLCITIES.set(value, list);
+})
+// ChronoScents maps: their GeoScents map's points that have a date (server/chrono.js, resources/chrono_dates.js)
+const chrono = require('./chrono.js');
+Object.keys(MAPS).forEach(function(value) {
+    if (MAPS[value]['tier'] !== 'chrono') return;
+    const events = chrono.citiesFor(value, ALLCITIES.get(chrono.mapOf(value)) || []);
+    if (events.length < 11) console.log('ChronoScents map ' + value + ' has only ' + events.length + ' events, so games will repeat some');
+    ALLCITIES.set(value, events);
+    chrono.setEvents(value, events);
 })
 
 const randomCity = (citysrc, blacklist, played_targets) => {
@@ -48,7 +58,7 @@ const randomCity = (citysrc, blacklist, played_targets) => {
 
 const blacklistEntireString = (citysrc) => {
     if (citysrc == "Vatican City" || citysrc == "Antarctica") return true;
-    return MAPS[citysrc] && MAPS[citysrc]['tier'] === 'trivia';
+    return MAPS[citysrc] && (MAPS[citysrc]['tier'] === 'trivia' || MAPS[citysrc]['tier'] === 'chrono');
 }
 
 const isCountry = (citysrc) => {

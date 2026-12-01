@@ -73,6 +73,8 @@ class Player {
         this.clickedAt = 0;
         this.lastRoundPoints = null;
         this.histCount = this.histCount + 1;
+        this.chronoGuess = null; // ChronoScents: the locked-in { year, doy } (server/chrono.js)
+        this.chronoDraft = null; // ...and where their slider is, scored at the buzzer if they never lock in
     }
 
     deepReset(rank) {

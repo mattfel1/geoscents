@@ -1,5 +1,28 @@
 const CONSTANTS = require('../resources/constants.js');
 
+// The tutorial's words, for GeoScents and for ChronoScents (client.js sets helppopup.chrono on the ChronoScents side)
+const CLICK = "<br><font size=5>(click to continue)</font>";
+const TEXT = {
+    geo: ["Locate cities/targets as quickly and accurately as possible to score points!",
+        "Choose a map/room here",
+        "Cities/targets and time remaining will appear here",
+        "Current game scores posted here",
+        "Records for current map shown here",
+        "Chat here",
+        "See game history here",
+        "Each game has 11 rounds.  Good luck!"
+    ],
+    chrono: ["Guess WHEN things happened! A star on the map shows where; you pick the year.",
+        "Choose a ChronoScents map/room here",
+        "The event and time remaining appear here, with the year slider right below. Drag it (or type a year: B for BC, A for AD), then press Enter or Lock in. Some events have a date too: pick it for up to 100 more points",
+        "Current game scores posted here",
+        "Records for current map shown here",
+        "Chat here",
+        "See game history here",
+        "Each game has 11 rounds. Lock in within the first 6 seconds for full points.  Good luck!"
+    ],
+};
+
 class HelpPopup {
     constructor(socket) {
         this.socket = socket;
@@ -22,7 +45,9 @@ class HelpPopup {
         $('.overlay-bg').show().css({
             'height': docHeight
         }); //display your popup background and set height to the page height
-        $(".instruction").show().html("Locate cities/targets as quickly and accurately as possible to score points!<br><font size=5>(click to continue)</font>");
+        const text = TEXT[this.chrono ? 'chrono' : 'geo'];
+        const chrono = this.chrono;
+        $(".instruction").show().html(text[0] + CLICK);
         this.isShowing = true
 
 
@@ -41,16 +66,16 @@ class HelpPopup {
                     'width': '350px',
                     'height': '210px'
                 })
-                $(".instruction").show().html("Choose a map/room here<br><font size=5>(click to continue)</font>");
+                $(".instruction").show().html(text[1] + CLICK);
                 incPhase()
             } else if (getPhase() == 1) {
                 $('.hole').show().css({
                     'top': '15px',
                     'left': '150px',
                     'width': '1250px',
-                    'height': '40px'
+                    'height': chrono ? '190px' : '40px'
                 })
-                $(".instruction").show().html("Cities/targets and time remaining will appear here<br><font size=5>(click to continue)</font>");
+                $(".instruction").show().html(text[2] + CLICK);
                 incPhase()
             } else if (getPhase() == 2) {
                 $('.hole').show().css({
@@ -59,7 +84,7 @@ class HelpPopup {
                     'width': '345px',
                     'height': '215px'
                 })
-                $(".instruction").show().html("Current game scores posted here<br><font size=5>(click to continue)</font>");
+                $(".instruction").show().html(text[3] + CLICK);
                 incPhase()
             } else if (getPhase() == 3) {
                 $('.hole').show().css({
@@ -68,7 +93,7 @@ class HelpPopup {
                     'width': '345px',
                     'height': '410px'
                 })
-                $(".instruction").show().html("Records for current map shown here<br><font size=5>(click to continue)</font>");
+                $(".instruction").show().html(text[4] + CLICK);
                 incPhase()
             } else if (getPhase() == 4) {
                 $('.hole').show().css({
@@ -77,7 +102,7 @@ class HelpPopup {
                     'width': '1050px',
                     'height': '300px'
                 })
-                $(".instruction").show().html("Chat here<br><font size=5>(click to continue)</font>");
+                $(".instruction").show().html(text[5] + CLICK);
                 incPhase()
             } else if (getPhase() == 5) {
                 $('.hole').show().css({
@@ -86,14 +111,14 @@ class HelpPopup {
                     'width': '810px',
                     'height': '310px'
                 })
-                $(".instruction").show().html("See game history here<br><font size=5>(click to continue)</font>");
+                $(".instruction").show().html(text[6] + CLICK);
                 incPhase()
             } else if (getPhase() == 6) {
                 $('.hole').hide()
                 $('.overlay-bg').show().css({
                     'height': docHeight
                 }); //display your popup background and set height to the page height
-                $(".instruction").show().html("Each game has 11 rounds.  Good luck!<br><font size=5>(click to continue)</font>");
+                $(".instruction").show().html(text[7] + CLICK);
                 incPhase()
             } else {
 

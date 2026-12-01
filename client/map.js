@@ -98,6 +98,12 @@ class MapPanel {
             label: ' ?'
         };
         this.clickable_buttons = [this.about_button, this.visualize_button, this.discord_button, this.help_button]
+        // The ChronoScents side has no stats plots (yet), so no 📈 button; the others close up the gap
+        // (a little lower than GeoScents', to make room for "work in progress" above them)
+        this.chrono_buttons = [Object.assign({}, this.about_button, { y: 222 }),
+            Object.assign({}, this.discord_button, { x: 675, y: 222 }),
+            Object.assign({}, this.help_button, { x: 765, y: 222 })
+        ];
         this.map_images = new Map();
 
         // Initialize all maps (changed to lazy init for saving compute power)
@@ -156,6 +162,20 @@ class MapPanel {
         this.ctx.fill();
     }
 
+    // The spinning globe at any size on another canvas (the way back to GeoScents from the ChronoScents lobby), at
+    // the same speed as the big one
+    // The canvas buttons of the lobby side being shown
+    lobbyButtons() {
+        return this.chronoLobby ? this.chrono_buttons : this.clickable_buttons;
+    }
+
+    drawGlobeAt(ctx, x, y, size) {
+        const img = globeImage[this.mapStyle] || globeImage['terrain'];
+        if (!img.complete || img.naturalWidth === 0) return;
+        const frame = Math.floor(Date.now() / (1000 / CONSTANTS.FPS) / rate) % frames;
+        ctx.drawImage(img, frame * 450, 0, 450, 450, x, y, size, size);
+    }
+
     drawAnimation() {
         const mapStyle = this.mapStyle;
         frame_cnt = (frame_cnt + 1) % (frames * rate);
@@ -200,11 +220,32 @@ class MapPanel {
         if (map == CONSTANTS.LOBBY) {
             // this.ctx.fillText('Welcome to GeoScents!', 400, 590);
             // this.ctx.fillText('Locate cities as quickly and accurately as possible!',20,650);
+            // The ChronoScents lobby has its own title, and the grandfather clock (client/chrono.js) instead of the globe
+            const chronoLobby = !!this.chronoLobby; // set by client.js
             this.ctx.font = "bold 120px serif";
-            this.ctx.fillText('GeoScents', 480, 150);
-
-            this.ctx.font = "20px Arial";
-            this.ctx.fillText('[ Spinning globe is loading... ]', 500, 500);
+            if (chronoLobby) {
+                // dim gold, with a faint candle glow (the ChronoScents side is dark)
+                this.ctx.save();
+                this.ctx.shadowColor = 'rgba(255, 170, 60, 0.45)';
+                this.ctx.shadowBlur = 18;
+                this.ctx.fillStyle = '#c9a24a';
+                this.ctx.fillText('ChronoScents', 410, 150);
+                this.ctx.restore();
+                // A bright gold "work in progress" between the title and the buttons
+                this.ctx.save();
+                this.ctx.font = "bold 30px Georgia, serif";
+                this.ctx.textAlign = 'center';
+                this.ctx.shadowColor = 'rgba(255, 190, 40, 0.9)';
+                this.ctx.shadowBlur = 10;
+                this.ctx.fillStyle = '#e08a00';
+                this.ctx.fillText('\u2692  work in progress  \u2692', 688, 202);
+                this.ctx.restore();
+                this.ctx.fillStyle = 'black';
+            } else {
+                this.ctx.fillText('GeoScents', 480, 150);
+                this.ctx.font = "20px Arial";
+                this.ctx.fillText('[ Spinning globe is loading... ]', 500, 500);
+            }
 
             this.ctx.globalAlpha = 0.5;
             this.ctx.fillStyle = 'grey';
@@ -212,7 +253,7 @@ class MapPanel {
             this.ctx.globalAlpha = 1;
             this.ctx.fillStyle = 'black';
 
-            this.drawAnimation()
+            if (!chronoLobby) this.drawAnimation()
 
             // // Donate
             // this.roundRect(this.ctx, 450, 120, 750, 300, 15);
@@ -221,7 +262,7 @@ class MapPanel {
             // this.ctx.fillText('Every voice counts in enacting change and fighting injustice:',480,170);
 
             const showButton = (btn) => this.showButton(btn)
-            Object.values(this.clickable_buttons).forEach(function(btn) {
+            Object.values(this.lobbyButtons()).forEach(function(btn) {
                 showButton(btn)
             })
 

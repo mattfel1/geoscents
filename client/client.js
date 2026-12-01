@@ -10,6 +10,7 @@ const Sounds = require('./sounds.js');
 const Popup = require('./popup.js');
 const ads = require('./ads.js');
 const Donate = require('./donate.js');
+const Chrono = require('./chrono.js');
 const CustomPopup = require('./custompopup.js');
 const FamerPopup = require('./famerpopup.js');
 const HelpPopup = require('./helppopup.js');
@@ -234,7 +235,26 @@ $(document).ready(function() {
                 flair: (MAPS[o.value] && MAPS[o.value].flair) || ''
             })),
         ];
+        // From the lobby clock, the picker lists only the ChronoScents maps (resources/maps.json tier "chrono")
+        const chronoMaps = [{
+            name: 'Random',
+            tier: 'special',
+            flair: ''
+        }].concat(Object.keys(MAPS).filter(k => MAPS[k].tier === 'chrono' && !MAPS[k].hidden).map(k => ({
+            name: k,
+            tier: 'chrono',
+            flair: MAPS[k].flair || '',
+            subtitle: MAPS[k].subtitle || ''
+        })));
+        const pickerMaps = () => {
+            try {
+                return custompopup.chrono ? chronoMaps : allMaps; // (custompopup is created further down)
+            } catch (e) {
+                return allMaps;
+            }
+        };
         const TIER_LABELS = {
+            chrono: 'ChronoScents',
             special: 'Special',
             trivia: 'Trivia',
             continent: 'Continents',
@@ -300,15 +320,15 @@ $(document).ready(function() {
             }
 
             if (forceAll) {
-                renderGroup(allMaps);
+                renderGroup(pickerMaps());
                 if (citysrcSuggestions.children.length)
                     citysrcSuggestions.style.display = 'block';
                 return;
             }
 
             // Search mode: direct name matches first, then country-contains matches
-            const directMatches = allMaps.filter(m => m.name.toLowerCase().includes(q));
-            const containsMatches = allMaps.filter(m => {
+            const directMatches = pickerMaps().filter(m => m.name.toLowerCase().includes(q));
+            const containsMatches = pickerMaps().filter(m => {
                 if (m.name.toLowerCase().includes(q)) return false;
                 const countries = MAP_COUNTRIES[m.name];
                 return countries && countries.some(c => c.toLowerCase().includes(q));
@@ -554,6 +574,13 @@ $(document).ready(function() {
     // (a full round trip on a slow connection). The server stays the judge: drawOwnClick mirrors its rules in
     // Room.playerClicked, and the server's immediate echo of that same click is then skipped (but not the copy it
     // sends again at the reveal, after redrawing the map).
+    // The ChronoScents module is created further down (it needs drawOnMap); handlers above it reach it through this
+    let chronoRef = null;
+    const chronoReady = () => chronoRef;
+    // The lobby is shared by GeoScents and ChronoScents; chronoView is which of the two this page is showing (the
+    // clock switches to ChronoScents, the globe back). ChronoScents game rooms are always on the ChronoScents side.
+    let chronoView = false;
+    let applySide = () => {}; // set up once the ChronoScents module exists (below)
     const ownClick = {
         guessing: false,
         drawn: null,
@@ -683,11 +710,13 @@ $(document).ready(function() {
     });
     socket.on('draw prepare', (map, round) => {
         ownClick.guessing = false;
+        if (chronoReady()) chronoReady().betweenGames();
         betweenGames = true;
         commands.drawCommand(" seconds until new " + map + " game auto-starts...", "", "", "", round, true, false, false)
     });
     socket.on('draw begin', (map, time, round, allgrind) => {
         ownClick.guessing = false;
+        if (chronoReady()) chronoReady().betweenGames();
         betweenGames = false;
         clickedReady = false;
         commands.drawCommand(" seconds until first round of " + map + "..  GET READY!", "", "", "", round, false, false, false);
@@ -703,7 +732,7 @@ $(document).ready(function() {
         ownClick.guessing = true;
         ownClick.drawn = null;
         ownClick.skipEcho = false;
-        commands.drawCommand("Find!       ", city, capital, iso2, round, false, false, true);
+        commands.drawCommand(Chrono.isChrono(myCitysrc) ? "When?       " : "Find!       ", city, capital, iso2, round, false, false, true);
         sounds.playRoundBeginSound();
     });
     socket.on('draw study city', (target, city, capital, iso2, row, col) => {
@@ -844,6 +873,48 @@ $(document).ready(function() {
         mapLayer.draws.push(draw);
         draw();
     };
+    // ChronoScents: the clock in the lobby, and the timeline you guess on (client/chrono.js)
+    const chrono = new Chrono(socket, {
+        drawOnMap,
+        mapCtx: () => map.ctx,
+        drawStar: (where) => map.drawStar(where), // the usual GeoScents star marks the place
+        myRoundPoints: () => scoreboard.myRoundPoints,
+        myColor: () => ownClick.color,
+        enterLobby: () => { // the clock on the GeoScents home screen
+            chronoView = true;
+            applySide();
+        },
+        leaveLobby: () => { // the globe in the ChronoScents lobby
+            chronoView = false;
+            applySide();
+        },
+        drawGlobe: (ctx, x, y, size) => map.drawGlobeAt(ctx, x, y, size),
+        stopMapClicks: () => { ownClick.guessing = false; }, // it's played on the timeline, so no dot on the map
+    });
+    chrono.setRoom(myCitysrc, myMap);
+    chronoRef = chrono;
+    // Show the side this page is on: the theme, the room buttons, and in the lobby the title and clock or globe
+    applySide = () => {
+        const inLobby = myMap === CONSTANTS.LOBBY;
+        const chronoSide = (inLobby && chronoView) || Chrono.isChrono(myCitysrc);
+        document.body.classList.toggle('chrono-theme', chronoSide);
+        commands.chronoSide = chronoSide;
+        helppopup.chrono = chronoSide; // the "?" tutorial explains the side you're on
+        map.chronoLobby = inLobby && chronoView;
+        chrono.setRoom(myCitysrc, myMap, inLobby && chronoView);
+        if (inLobby) map.drawMap(CONSTANTS.LOBBY);
+        commands.postButtons();
+    };
+    // The room buttons' way to each lobby view (moving to the lobby first if they're in a game)
+    const toLobby = (chronoSide) => {
+        chronoView = chronoSide;
+        if (myMap !== CONSTANTS.LOBBY) socket.emit('moveTo', CONSTANTS.LOBBY);
+        else applySide();
+    };
+    commands.onGeoLobby = () => toLobby(false);
+    commands.onChronoLobby = () => toLobby(true);
+    // A new custom room on the ChronoScents side picks from the ChronoScents maps
+    commands.onChronoCustom = () => custompopup.showPopup(myRoomName, myCitysrc, { chrono: true });
     commands.onCrowdToggle = () => {
         if (!mapLayer.room || mapLayer.room === CONSTANTS.LOBBY) return;
         map.drawMap(mapLayer.room);
@@ -897,7 +968,7 @@ $(document).ready(function() {
     // Spinning globe in the lobby, on a local timer (it used to be driven by 30 messages a second from the server,
     // which stuttered on slow connections). Skipped while the tab is hidden.
     setInterval(() => {
-        if (myMap === CONSTANTS.LOBBY && !document.hidden) map.drawAnimation();
+        if (myMap === CONSTANTS.LOBBY && !chronoView && !document.hidden) map.drawAnimation();
     }, 1000 / CONSTANTS.FPS);
     socket.on("render map", function(id, style, room) {
         map.setStyle(id, style, room);
@@ -948,6 +1019,11 @@ $(document).ready(function() {
         sounds.myRoomName = roomName;
         custompopup.activeRoomName = roomName;
         myCitysrc = roomCitysrc
+        // Which side this is: a ChronoScents game puts the page on the ChronoScents side (so the lobby afterwards is the
+        // ChronoScents one); a GeoScents game puts it back on the GeoScents side
+        if (Chrono.isChrono(roomCitysrc)) chronoView = true;
+        else if (mapName !== CONSTANTS.LOBBY) chronoView = false;
+        applySide();
         map.myCitysrc = myCitysrc;
         chat.myCitysrc = myCitysrc;
         scoreboard.myCitysrc = myCitysrc;
@@ -1045,7 +1121,7 @@ $(document).ready(function() {
     document.addEventListener("touchend", touchUpHandler, false);
     canvas.addEventListener('click', function(evt) {
         var mousePos = getMousePosInPanel(canvas, evt);
-        Object.values(map.clickable_buttons).forEach(function(btn) {
+        Object.values(map.lobbyButtons()).forEach(function(btn) {
             if (isInside(mousePos, btn) && myMap === CONSTANTS.LOBBY && !popup.isShowing && !booted) {
                 if (btn.label.trim() != "?") {
                     window.open(btn.link, '_blank');
@@ -1085,7 +1161,7 @@ $(document).ready(function() {
     canvas.addEventListener('mousemove', function(evt) {
         var mousePos = getMousePosInPanel(canvas, evt);
         if (myMap === CONSTANTS.LOBBY) {
-            Object.values(map.clickable_buttons).forEach(function(btn) {
+            Object.values(map.lobbyButtons()).forEach(function(btn) {
                 if (isInside(mousePos, btn) && myMap === CONSTANTS.LOBBY && !popup.isShowing && !booted) {
                     map.highlightButton(btn);
                 } else if (!booted) map.showButton(btn);
