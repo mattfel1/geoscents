@@ -583,7 +583,10 @@ class Room {
             socket.emit('post group', 'Daily Records:', records.forClient(this.dayRecord, helpers.famerPage, activeSupporter));
             socket.emit('post score title', this.citysrc);
         } else {
-            socket.emit('post lobby', helpers.hallJsonToBoard(this.hall_of_fame, activeSupporter));
+            // the Hall of Fame for the side of the lobby this viewer is on: GeoScents maps upstairs, ChronoScents ones downstairs
+            const viewer = this.players.get(socketId);
+            const chronoSide = !!viewer && viewer.lobbySide === 'chrono';
+            socket.emit('post lobby', helpers.hallJsonToBoard(this.hall_of_fame, activeSupporter, (map) => chrono.isChrono(map) === chronoSide));
         }
         const sortedPlayers = Array.from(this.sortPlayers().values());
         const round = this.round;

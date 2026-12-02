@@ -871,9 +871,9 @@ img.coin-piece { object-fit: cover; }
 #chrono-tip b { display: block; font-size: 15px; }
 #chrono-tip span { display: block; font-size: 13px; color: #6b5a40; }
 /* The lobby clock: smaller, beside the globe */
-#clock-canvas.clock-lobby { left: 1260px; top: 640px; border-radius: 6px; transition: transform 0.15s; }
+#clock-canvas.clock-lobby { left: 1358px; top: 64px; border-radius: 6px; transition: transform 0.15s; }
 #clock-canvas.clock-lobby:hover, #globe-canvas:hover { transform: scale(1.08); }
-#globe-canvas { position: absolute; display: none; z-index: 5; left: 1260px; top: 640px; cursor: pointer; border-radius: 6px; transition: transform 0.15s; }
+#globe-canvas { position: absolute; display: none; z-index: 5; left: 1358px; top: 64px; cursor: pointer; border-radius: 6px; transition: transform 0.15s; }
 #globe-canvas.globe-shown { display: block; }
 
 /* ===== ChronoScents side: walnut brown and gold instead of GeoScents' blue, red and teal (body.chrono-theme) ===== */

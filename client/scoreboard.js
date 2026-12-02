@@ -394,6 +394,9 @@ class Scoreboard {
             padding: '4px 4px 2px 4px',
         }).text(CONSTANTS.FAMESCORE + '+ Hall of Fame');
         $('#leaderboard').append(header);
+        // (the server sends the Hall of Fame for the side of the lobby you're on, which may have nobody yet)
+        if (!board.length) $('#leaderboard').append($('<div>').css({ padding: '6px 8px', fontStyle: 'italic', color: '#888', fontSize: '13px' })
+            .text('Nobody yet! Score ' + CONSTANTS.FAMESCORE + '+ to be the first.'));
 
         board.forEach(function(entry) {
             const hasCrown = entry.perfectMaps && entry.perfectMaps.length > 0;

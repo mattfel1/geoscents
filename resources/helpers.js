@@ -789,7 +789,9 @@ const loadHallOfFame = () => {
 
 // Convert hall of fame json to structured board entries for client rendering
 // isSupporter(publicHash): whether that hash's supporter perks are active (its entry shimmers), optional
-const hallJsonToBoard = (famers, isSupporter) => {
+// keepMap(map): only count famers' maps it accepts (the lobby's GeoScents side shows GeoScents maps, the ChronoScents
+// side ChronoScents ones); famers with none left aren't listed
+const hallJsonToBoard = (famers, isSupporter, keepMap = () => true) => {
     var entries = []
     var posted_names = []
 
@@ -803,7 +805,8 @@ const hallJsonToBoard = (famers, isSupporter) => {
             for (const [key2, value2] of famers.entries()) {
                 if (value2['name'] == value['name']) {
                     if (isSupporter && value2['public_hash'] && isSupporter(value2['public_hash'])) shiny = true
-                    for (const [x, map] of Object.entries(value2['maps'])) {
+                    for (const [x, map] of Object.entries(value2['maps'] || {})) {
+                        if (!keepMap(map)) continue;
                         if (!flairMap[map])
                             flairMap[map] = flairToEmoji(map)
                         if (parseInt(value2['last_record']) > last_record)
@@ -811,7 +814,7 @@ const hallJsonToBoard = (famers, isSupporter) => {
                     }
                     if (value2['perfect']) {
                         for (const [x, map] of Object.entries(value2['perfect'])) {
-                            if (!perfectMaps.includes(map))
+                            if (keepMap(map) && !perfectMaps.includes(map))
                                 perfectMaps.push(map)
                         }
                     }
@@ -825,6 +828,7 @@ const hallJsonToBoard = (famers, isSupporter) => {
                 }))
                 .sort((a, b) => a.emoji.localeCompare(b.emoji))
 
+            if (!flairs.length) continue; // nothing on this side of the lobby
             const href = "resources/famers/" + value['name'].replace(/ /g, '_') + ".html"
 
             posted_names.push(value['name'])
