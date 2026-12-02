@@ -739,6 +739,14 @@ img.coin-piece { object-fit: cover; }
 .rain-preview { font-size: 12px; padding: 1px 8px; margin-left: 4px; cursor: pointer; }
 .hash-error.hash-info { color: #333; font-size: 13px; }
 .hash-known-note { font-size: 12px; color: #555; }
+/* Phones: "made for a computer" heads-up (client/mobile.js), above every other popup */
+#mobile-warning { position: absolute; left: 0; top: 0; z-index: 30001; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; }
+.mobile-card { box-sizing: border-box; background: #fff; border-radius: 14px; padding: 22px 20px 18px; text-align: center; font-family: sans-serif; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
+.mobile-icon { font-size: 40px; margin-bottom: 6px; }
+.mobile-card h2 { font-size: 21px; margin: 0 0 10px; color: #222; }
+.mobile-card p { font-size: 16px; line-height: 1.45; color: #444; margin: 0 0 18px; }
+.mobile-ok { font-size: 17px; font-weight: bold; padding: 10px 28px; border-radius: 22px; border: none; background: #1F77B4; color: #fff; }
+
 /* The donate popup as a winding flow: down the left column (what you get, step 1), up and over, down the right
    (step 2, step 3). The arrows are an SVG drawn over it by client/donate.js to fit the boxes. */
 .donate-intro { margin: 0 0 4px; }

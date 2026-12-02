@@ -14,6 +14,7 @@ const Chrono = require('./chrono.js');
 const CustomPopup = require('./custompopup.js');
 const FamerPopup = require('./famerpopup.js');
 const HelpPopup = require('./helppopup.js');
+const mobile = require('./mobile.js');
 const Chat = require('./chat.js');
 const {
     goldConfetti,
@@ -92,6 +93,9 @@ function sleep(ms) {
 
 // Init zoom
 document.documentElement.style.zoom = 1;
+// Phones: a heads-up that the game is made for a computer (client/mobile.js)
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mobile.show);
+else mobile.show();
 
 // Update index with all countries in special list
 let dropdown = window.document.getElementById('requestedCitysrc')
