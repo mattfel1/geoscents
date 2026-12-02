@@ -594,17 +594,21 @@ class Room {
             const you = player.id === socketId ? '*' : '';
             if (player.choseName) socket.emit('post score', player.rank, you + player.getName(), player.color, player.score, player.wins, player.flair ? player.name : '', player.lastRoundPoints, round, player.supporter > Date.now());
         };
+        // Connected but still on the name popup (not counting this viewer, who can see their own popup)
+        const pending = Array.from(this.players.values()).filter(p => !p.choseName && p.id !== socketId).length;
         if (this.map === CONSTANTS.LOBBY) {
             // The lobby is shared by both games: list who's on each side (upstairs GeoScents, downstairs ChronoScents)
             [['geo', 'GeoScents'], ['chrono', 'ChronoScents']].forEach(([side, title], i) => {
                 const group = sortedPlayers.filter(p => p.choseName && (p.lobbySide || 'geo') === side);
                 socket.emit('post score title', title + ' (' + group.length + ')', true, i > 0); // a dotted line between
                 group.forEach(post);
+                // people still choosing a name are on the GeoScents side (where every visit starts)
+                if (side === 'geo' && pending > 0) socket.emit('post pending', pending);
             });
-        } else sortedPlayers.forEach(post);
-        // Connected but still on the name popup (not counting this viewer, who can see their own popup)
-        const pending = Array.from(this.players.values()).filter(p => !p.choseName && p.id !== socketId).length;
-        if (pending > 0) socket.emit('post pending', pending);
+        } else {
+            sortedPlayers.forEach(post);
+            if (pending > 0) socket.emit('post pending', pending);
+        }
     }
 
     decrementTimer() {
