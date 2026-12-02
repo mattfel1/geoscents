@@ -224,13 +224,9 @@ class MapPanel {
             const chronoLobby = !!this.chronoLobby; // set by client.js
             this.ctx.font = "bold 120px serif";
             if (chronoLobby) {
-                // dim gold, with a faint candle glow (the ChronoScents side is dark)
-                this.ctx.save();
-                this.ctx.shadowColor = 'rgba(255, 170, 60, 0.45)';
-                this.ctx.shadowBlur = 18;
+                // dim gold (the ChronoScents side is dark)
                 this.ctx.fillStyle = '#c9a24a';
                 this.ctx.fillText('ChronoScents', 410, 150);
-                this.ctx.restore();
                 // A bright gold "work in progress" between the title and the buttons
                 this.ctx.save();
                 this.ctx.font = "bold 30px Georgia, serif";
