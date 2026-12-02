@@ -77,7 +77,7 @@ class Donate {
             '🎉 <b>This month\'s server costs are already covered!</b> GeoScents only needs to ' +
             'pay for itself, and right now it does. There is no pressure to donate more.  Anything extra simply rolls ' +
             'over to keep it running in future months.' :
-            'The goal is for GeoScents to pay for itself, nothing more!');
+            'The goal is for GeoScents to just pay for itself!');
     }
 
     // --- The donate popup ---

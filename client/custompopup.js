@@ -183,7 +183,7 @@ class CustomPopup {
         } else {
             // Outside a custom room (or grey button browse): rooms on top, create form below
             if (titleEl) {
-                titleEl.textContent = '\u23f3 ChronoScents room: guess WHEN things happened';
+                titleEl.textContent = '\u23f3 Active public rooms:';
                 titleEl.style.display = this.chrono ? '' : 'none';
             }
             if (maptitle) {

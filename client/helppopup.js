@@ -12,9 +12,9 @@ const TEXT = {
         "See game history here",
         "Each game has 11 rounds.  Good luck!"
     ],
-    chrono: ["Guess WHEN things happened! A star on the map shows where; you pick the year.",
+    chrono: ["Guess WHEN things happened!",
         "Choose a ChronoScents map/room here",
-        "The event and time remaining appear here, with the year slider right below. Drag it (or type a year: B for BC, A for AD), then press Enter or Lock in. Some events have a date too: pick it for up to 100 more points",
+        "The event and time remaining appear here, with the year slider right below. Drag the slider or type a year (on maps that straddle BC/AD, type 'B' or 'A' to specify), then press Enter or click 'Lock in'. Some events have a date too. Choose correctly for up to 100 more points",
         "Current game scores posted here",
         "Records for current map shown here",
         "Chat here",

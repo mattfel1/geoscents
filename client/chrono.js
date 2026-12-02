@@ -630,7 +630,7 @@ class Chrono {
         // Drawn at 40% size (the clock is designed in a 240 x 600 box)
         canvas.width = 106;
         canvas.height = 245;
-        canvas.title = 'ChronoScents: guess WHEN things happened';
+        canvas.title = 'ChronoScents';
         document.getElementById('map-container').appendChild(canvas);
         this.clock = canvas;
         this.clockCtx = canvas.getContext('2d');
