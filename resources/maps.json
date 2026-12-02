@@ -727,7 +727,7 @@
     },
     "Modern World Chrono": {
         "coords": [-180,  180,  -55.1,  81.05],
-        "flair": "⏳",
+        "flair": "🕰️",
         "tier": "chrono",
         "chrono_of": "Misc Trivia",
         "min_year": 1850,

@@ -593,9 +593,9 @@ class Room {
         };
         if (this.map === CONSTANTS.LOBBY) {
             // The lobby is shared by both games: list who's on each side (upstairs GeoScents, downstairs ChronoScents)
-            [['geo', 'Upstairs \u00b7 GeoScents'], ['chrono', 'Downstairs \u00b7 ChronoScents']].forEach(([side, title]) => {
+            [['geo', 'GeoScents'], ['chrono', 'ChronoScents']].forEach(([side, title], i) => {
                 const group = sortedPlayers.filter(p => p.choseName && (p.lobbySide || 'geo') === side);
-                socket.emit('post score title', title + ' (' + group.length + ')', true);
+                socket.emit('post score title', title + ' (' + group.length + ')', true, i > 0); // a dotted line between
                 group.forEach(post);
             });
         } else sortedPlayers.forEach(post);

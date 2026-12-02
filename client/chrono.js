@@ -542,7 +542,7 @@ const drawDoor = (ctx, open, rect, name) => {
         ctx.fill();
     }
 };
-// "3 playing" on a pill at the foot of a door scene: everyone on that floor, in its games or its side of the lobby
+// "3 playing" on a pill at the foot of a door scene: everyone in that floor's game rooms (not the shared lobby)
 const drawFloorCount = (ctx, n) => {
     const text = (n || 0) + ' playing';
     ctx.save();

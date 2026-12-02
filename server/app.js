@@ -339,8 +339,6 @@ Object.keys(MAPS).filter(chrono.isChrono).forEach((citysrc) => {
     rooms[citysrc] = new Room(chrono.mapOf(citysrc), citysrc, citysrc);
 });
 
-// How many named players in the lobby are looking at each side of it ('geo' upstairs, 'chrono' downstairs)
-const lobbySideCount = (side) => Array.from(rooms[CONSTANTS.LOBBY].players.values()).filter(p => p.choseName && (p.lobbySide || 'geo') === side).length;
 const getHist = () => {
     const publicRoomList = Object.values(rooms).filter(r => r.isPublic);
     return {
@@ -356,9 +354,9 @@ const getHist = () => {
         [CONSTANTS.DAILY_TRIVIA]: rooms[CONSTANTS.DAILY_TRIVIA].playerCount(),
         [CONSTANTS.DAILY_REGION]: rooms[CONSTANTS.DAILY_REGION].playerCount(),
         ...Object.fromEntries(Object.keys(MAPS).filter(chrono.isChrono).map(k => [k, rooms[k].playerCount()])),
-        // how many are playing on each floor (the doors between them show it); the shared lobby counts for neither
-        _geoFloor: Object.values(rooms).filter(r => r.citysrc !== CONSTANTS.LOBBY && !chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0) + lobbySideCount('geo'),
-        _chronoFloor: Object.values(rooms).filter(r => chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0) + lobbySideCount('chrono'),
+        // how many are playing games on each floor (the doors between them show it); the shared lobby counts for neither
+        _geoFloor: Object.values(rooms).filter(r => r.citysrc !== CONSTANTS.LOBBY && !chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0),
+        _chronoFloor: Object.values(rooms).filter(r => chrono.isChrono(r.citysrc)).reduce((sum, r) => sum + r.playerCount(), 0),
         _publicRooms: publicRoomList.length,
         _publicPlayers: publicRoomList.reduce((sum, r) => sum + r.playerCount(), 0)
     };
@@ -503,7 +501,36 @@ const announce = (text) => {
     });
 }
 
+// Chat a player misses while their connection is down. When wifi drops the server may not notice for ~20s and keeps
+// sending into the dead connection, so every chat line sent to a socket is numbered and its last CHAT_LOG_MAX kept;
+// the page remembers the last number it got and, when it resumes on a new socket, gets the rest replayed.
+const CHAT_LOG_MAX = 40;
+// Messages to everyone (io.sockets.emit) go out socket by socket instead, so each is numbered and logged too, and
+// players in their reconnect grace period (no longer in io.sockets) still get them logged
+const broadcast = io.sockets.emit.bind(io.sockets);
+io.sockets.emit = (event, ...args) => {
+    if (event !== 'update messages') return broadcast(event, ...args);
+    io.sockets.sockets.forEach((s) => s.emit(event, ...args));
+    pendingRemovals.forEach((timer, id) => {
+        const room = playerRooms.get(id);
+        const s = room && room.clients.get(id);
+        if (s && s.disconnected) s.emit(event, ...args);
+    });
+    return true;
+};
+
 io.on('connection', (socket) => {
+    // Number and log this socket's chat lines (see CHAT_LOG_MAX)
+    socket.data.chatSeq = 0;
+    socket.data.chatLog = [];
+    const emitToSocket = socket.emit.bind(socket);
+    socket.emit = (event, ...args) => {
+        if (event !== 'update messages') return emitToSocket(event, ...args);
+        const seq = ++socket.data.chatSeq;
+        socket.data.chatLog.push([seq, args[0], args[1]]);
+        if (socket.data.chatLog.length > CHAT_LOG_MAX) socket.data.chatLog.shift();
+        return emitToSocket(event, args[0], args[1], seq);
+    };
     // Measure this player's round trip every few seconds (median of the last 5), to cap their lag credit (room.js)
     socket.data.rtts = [];
     const lagPing = () => {
@@ -559,7 +586,11 @@ io.on('connection', (socket) => {
     });
     // A client that lost its connection and came back with a new socket id. Take the player over from the old socket,
     // whether or not the server has noticed it is dead yet (wifi switched off: no close, just a ping timeout later).
-    socket.on('resume', (token, cb) => {
+    socket.on('resume', (token, lastChatSeq, cb) => {
+        if (typeof lastChatSeq === 'function') { // pages loaded before chat replay existed
+            cb = lastChatSeq;
+            lastChatSeq = null;
+        }
         const oldId = resumeTokens.get(token);
         if (typeof cb !== 'function') return;
         if (!oldId || oldId === socket.id || !playerRooms.has(oldId) || playerRooms.has(socket.id)) return cb(false, SERVER_VERSION);
@@ -569,6 +600,7 @@ io.on('connection', (socket) => {
             clearTimeout(pendingRemovals.get(oldId));
             pendingRemovals.delete(oldId);
         }
+        const oldSocket = room.clients.get(oldId);
         room.transferPlayer(oldId, socket);
         playerRooms.delete(oldId);
         playerRooms.set(socket.id, room);
@@ -576,8 +608,16 @@ io.on('connection', (socket) => {
         socket.data.resumeToken = token;
         helpers.log("User resumed      " + socket.handshake.address + ": " + room.exportPlayer(socket)['raw_name']);
         // The old socket no longer owns a player, so its disconnect handler has nothing to remove
-        const oldSocket = io.sockets.sockets.get(oldId);
-        if (oldSocket) oldSocket.disconnect(true);
+        if (oldSocket && oldSocket.connected) oldSocket.disconnect(true);
+        // The chat they missed in this room (sent after the last line their page got), oldest first, under a note
+        // (the chat box puts the newest on top)
+        if (oldSocket && typeof lastChatSeq === 'number') {
+            const missed = oldSocket.data.chatLog.filter(([seq, roomName]) => seq > lastChatSeq && roomName === room.roomName);
+            if (missed.length) {
+                socket.emit('update messages', room.roomName, sysMsg('\u2014 while you were away \u2014') + '<br>');
+                missed.forEach(([seq, roomName, msg]) => socket.emit('update messages', roomName, msg));
+            }
+        }
         announceBack(socket, oldId);
         cb(true);
     });

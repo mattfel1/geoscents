@@ -453,8 +453,16 @@ $(document).ready(function() {
         showToast('warning', '🔧 Updating GeoScents, back in a few seconds');
     });
     let reconnectCountdown = null;
+    // The number of the last chat line this connection got (the server numbers them, see CHAT_LOG_MAX in app.js);
+    // when we resume after a drop, the server replays the ones after it that we missed
+    let lastChatSeq = null;
+    let resumeChatSeq = null;
+    socket.on('update messages', (room, msg, seq) => {
+        if (typeof seq === 'number') lastChatSeq = seq;
+    });
     socket.on('disconnect', (reason) => {
         if (reason === 'io client disconnect') return; // our own pagehide disconnect
+        if (!lastDisconnect) resumeChatSeq = lastChatSeq; // (the new socket numbers its lines from 1 again)
         lastDisconnect = {
             reason: reason,
             transport: socket.io.engine ? socket.io.engine.transport.name : "?",
@@ -519,7 +527,7 @@ $(document).ready(function() {
         clearInterval(reconnectCountdown);
         if (resumeToken) {
             // New socket id: ask the server to hand our player over from the old connection
-            socket.emit('resume', resumeToken, (ok, serverVersion) => {
+            socket.emit('resume', resumeToken, resumeChatSeq === null ? 0 : resumeChatSeq, (ok, serverVersion) => {
                 if (ok) resumed("token");
                 else if (serverVersion && serverVersion === pageVersion) rejoinInPlace("rejoined in place (server restarted)" + describeDisconnect());
                 else reloadAndRejoin("reconnected (could not resume)" + describeDisconnect());
@@ -609,8 +617,8 @@ $(document).ready(function() {
     socket.on('post group', (category, dict) => {
         scoreboard.postGroup(category, dict)
     });
-    socket.on('post score title', (citysrc, asIs) => {
-        scoreboard.postScoreTitle(citysrc, asIs)
+    socket.on('post score title', (citysrc, asIs, divider) => {
+        scoreboard.postScoreTitle(citysrc, asIs, divider)
     });
     socket.on('post space', () => {
         scoreboard.postSpace()

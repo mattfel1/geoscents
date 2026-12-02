@@ -370,8 +370,8 @@ class Scoreboard {
 
     postSpace() {}
 
-    // asIs: the title as given (the lobby's "Upstairs · GeoScents (3)"), else "Players in <map>"
-    postScoreTitle(citysrc, asIs) {
+    // asIs: the title as given (the lobby's "GeoScents (3)"), else "Players in <map>". divider: a dotted line above it
+    postScoreTitle(citysrc, asIs, divider) {
         const title = $('<div>').css({
             fontSize: '11px',
             fontWeight: 'bold',
@@ -380,6 +380,7 @@ class Scoreboard {
             letterSpacing: '0.5px',
             padding: '6px 4px 2px 4px',
         }).text(asIs ? citysrc : 'Players in ' + citysrc);
+        if (divider) title.css({ borderTop: '2px dotted #999', marginTop: '8px', paddingTop: '8px' });
         $('#scoreboard').append(title);
     }
 
