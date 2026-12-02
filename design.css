@@ -642,7 +642,7 @@
     position: relative;
     background: #fff;
     border-radius: 10px;
-    max-width: 520px;
+    max-width: 790px;
     width: calc(100% - 32px);
     max-height: calc(100vh - 32px);
     overflow: auto;
@@ -704,7 +704,7 @@ img.coin-piece { object-fit: cover; }
 @keyframes coin-fall {
     from { transform: translate(0, 0) rotate(0); opacity: 1; }
     85% { opacity: 1; }
-    to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); opacity: 0; }
+    to { transform: translate(var(--drift), var(--fall, 110vh)) rotate(var(--spin)); opacity: 0; }
 }
 .coin-rain-banner {
     position: absolute;
@@ -720,6 +720,11 @@ img.coin-piece { object-fit: cover; }
     animation: banner-fade 5s ease forwards;
     white-space: nowrap;
 }
+/* The donate popup's preview: the shower falls inside the page mock-up only */
+.coin-rain-local { position: absolute; z-index: 5; }
+.coin-rain-local .coin-piece { top: -24px; }
+.coin-rain-local .coin-rain-banner { top: 6px; font-size: 10px; padding: 2px 8px; border-width: 1px; white-space: normal; width: max-content; max-width: 88%; text-align: center; line-height: 1.6; }
+.coin-rain-local .coin-rain-banner .supporter-card { font-size: 10px; padding: 0 5px; margin: 0 3px 0 0; }
 @keyframes banner-fade {
     0% { opacity: 0; transform: translate(-50%, -10px); }
     10%, 80% { opacity: 1; transform: translate(-50%, 0); }
@@ -734,6 +739,52 @@ img.coin-piece { object-fit: cover; }
 .rain-preview { font-size: 12px; padding: 1px 8px; margin-left: 4px; cursor: pointer; }
 .hash-error.hash-info { color: #333; font-size: 13px; }
 .hash-known-note { font-size: 12px; color: #555; }
+/* The donate popup as a winding flow: down the left column (what you get, step 1), up and over, down the right
+   (step 2, step 3). The arrows are an SVG drawn over it by client/donate.js to fit the boxes. */
+.donate-intro { margin: 0 0 4px; }
+.donate-flow { position: relative; margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; column-gap: 80px; row-gap: 40px; }
+.flow-reward { grid-column: 1; grid-row: 1; }
+.flow-step1 { grid-column: 1; grid-row: 2; }
+.flow-step2 { grid-column: 2; grid-row: 1; }
+.flow-step3 { grid-column: 2; grid-row: 2; }
+.flow-arrows { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.flow-step { position: relative; z-index: 1; border: 2px solid #cfd8e3; border-radius: 12px; padding: 10px 14px; background: #f7fafd; }
+.flow-step p { margin: 6px 0; }
+.flow-title { font-size: 16px; font-weight: bold; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.flow-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #1F77B4; color: #fff; font-size: 15px; }
+.flow-done { display: none; color: #2a8a2a; font-size: 20px; margin-left: auto; }
+.flow-step1.done { border-color: #8fd18f; background: #f1fbf1; }
+.flow-step1.done .flow-num { background: #2a8a2a; }
+.flow-step1.done .flow-done { display: inline; }
+.flow-small { font-size: 12px; color: #6a5a2a; margin-top: 4px; }
+.flow-line { font-size: 14px; }
+.flow-center { text-align: center; }
+.flow-step2 .hash-warning { text-align: center; margin-bottom: 0; }
+/* A little mock-up of the game page: a slice of map with chat under it, room buttons and the score panel on the right */
+.mock-page { position: relative; overflow: hidden; display: flex; gap: 6px; margin: 8px 0 10px; padding: 6px; background: #e6e6fa; border: 1px solid #c8c8e0; border-radius: 6px; font-size: 11px; }
+.mock-left { flex: 1.35; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mock-map { position: relative; height: 92px; border-radius: 3px; background: url('/resources/maps/world_terrain.png') 38% 62% / 230% no-repeat; border: 1px solid #99a; }
+.mock-target { position: absolute; left: 0; right: 0; top: 0; background: rgba(255, 255, 255, 0.85); font-size: 10px; padding: 1px 5px; }
+.mock-chat { background: #fff; border: 1px solid #bbc; border-radius: 3px; padding: 3px 5px; line-height: 1.9; white-space: nowrap; overflow: hidden; }
+.mock-card { font-size: 11px !important; padding: 0 5px !important; margin: 0 4px 0 0 !important; }
+.mock-plain { font-weight: bold; color: var(--c); border: 2px solid var(--c); border-radius: 4px; padding: 0 5px; margin-right: 4px; }
+.mock-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mock-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.mock-buttons i { height: 13px; border-radius: 2px; background: linear-gradient(#5bc8f0, #1fa5d8); }
+.mock-buttons i:first-child { background: linear-gradient(#ff8a8a, #e05555); }
+.mock-board { flex: 1; padding: 3px; background: #f0f8ff; border: 1px solid #b9d3ea; border-radius: 3px; }
+.mini-row { display: flex; justify-content: space-between; gap: 4px; font-family: monospace; font-size: 10px; font-weight: bold; color: var(--c); border: 2px solid var(--c); border-radius: 3px; padding: 2px 4px; margin: 2px 0; background: #fff; white-space: nowrap; overflow: hidden; }
+.kofi-copied { text-align: center; font-size: 13px; color: #1d6e1d; }
+.kofi-copied:empty { display: none; }
+/* The public hash with "↑ USE THIS ONE on Ko-fi" on its own line right under it */
+.code-stack { display: inline-flex; flex-direction: column; align-items: center; vertical-align: top; }
+.use-this { font-weight: bold; color: #1d6e1d; white-space: nowrap; font-size: 12px; margin-top: 3px; }
+.hash-known-note:empty { display: none; }
+/* One column on narrow screens (the arrows then just point down) */
+@media (max-width: 640px) {
+    .donate-flow { grid-template-columns: 1fr; row-gap: 36px; }
+    .flow-reward, .flow-step1, .flow-step2, .flow-step3 { grid-column: 1; grid-row: auto; }
+}
 
 /* Game history panel: one row per player per round, in aligned columns (server/room.js historyScore) */
 .hist-line {

@@ -216,39 +216,72 @@
         <div class="donate-box" role="dialog" aria-labelledby="donate-title">
             <button type="button" class="donate-close" aria-label="Close">&times;</button>
             <h2 id="donate-title">☕ Support GeoScents</h2>
-            <p>GeoScents costs about <b>$5 / month</b> to run. Ads and donations help it stay online!</p>
+            <p class="donate-intro">GeoScents costs about <b>$5 / month</b> to run. Ads and donations keep it online.</p>
             <p class="funding-meter funding-meter-big"></p>
             <p class="donate-note"></p>
-            <h3>Supporter perks</h3>
-            <p>Every <b>$1</b> you donate = <b>1 month</b> of supporter perks:</p>
-            <ul>
-                <li>Your <span class="supporter-card" style="--c:#1F77B4;color:#1F77B4;">Player Card</span> turns shiny</li>
-                <li>A <b>shower of confetti</b> for everyone whenever you join a room
-                    <button type="button" class="rain-preview">Preview</button></li>
-            </ul>
-            <h3>How to get them</h3>
-            <p>When you donate, put your <b>PUBLIC hash</b> anywhere in your Ko-fi message (for example
-                <i>"abcd2fgh9k I love GeoScents!"</i>).<br>
-                <span class="hash-warning">Do NOT put your private hash in the message!!</span></p>
-            <p class="hash-known" style="display:none">Your public hash: <span class="supporter-code-wrap"></span>
-                <br><span class="hash-known-note"></span></p>
-            <p class="hash-private-known" style="display:none">Your private hash (your login, keep it secret, <b>not</b> for Ko-fi):
-                <span class="hash-private-wrap"></span><br><span class="donate-small">Your perks only show when you join by typing it in the name box, on any device.</span></p>
-            <p class="hash-reset-row" style="display:none"><a href="#" class="hash-reset">Not you? Look up a different hash</a></p>
-            <div class="hash-generate">
-                <p>Don't have a public hash, or need to look it up? <button type="button" class="hash-generate-btn">Look up / generate public hash</button></p>
-                <p class="hash-form" style="display:none">Your <b>private hash</b> (to look yours up), or a <b>name to play as</b> (to make a new pair):<br>
-                    <input type="text" class="hash-name" maxlength="14" size="15">
-                    <button type="button" class="hash-make">Go</button> <span class="hash-error"></span></p>
+
+            <div class="donate-flow">
+                <svg class="flow-arrows" aria-hidden="true"></svg>
+                <!-- What donating gets you: a little mock-up of the game page, with your name shining in the score panel and chat -->
+                <div class="flow-step flow-reward">
+                    <div class="flow-title"><span>✨ What donating gets you</span></div>
+                    <div class="mock-page" aria-hidden="true">
+                        <div class="mock-left">
+                            <div class="mock-map"><span class="mock-target">Click on: Nairobi, Kenya</span></div>
+                            <div class="mock-chat">
+                                <div><span class="supporter-card mock-card reward-name" style="--c:#1F77B4;color:#1F77B4;">Your Name</span>gg everyone!</div>
+                                <div><span class="mock-plain" style="--c:#d62728;">Player 12</span>nice one</div>
+                            </div>
+                        </div>
+                        <div class="mock-right">
+                            <div class="mock-buttons"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                            <div class="mock-board">
+                                <div class="mini-row supporter-row" style="--c:#1F77B4;color:#1F77B4;"><span class="reward-name">Your Name</span><span>2450</span></div>
+                                <div class="mini-row" style="--c:#d62728;">Player 12<span>2310</span></div>
+                                <div class="mini-row" style="--c:#2ca02c;">Average Joe<span>1980</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flow-line">Your card shines in the scores and chat, and a <b>shower of globes</b> greets every room you join
+                        <button type="button" class="rain-preview">Test</button></div>
+                    <div class="flow-small">Every <b>$1</b> = <b>1 month</b> of perks</div>
+                </div>
+
+                <!-- Step 1 -->
+                <div class="flow-step flow-step1">
+                    <div class="flow-title"><span class="flow-num">1</span> <span>Get your <b>public hash</b></span> <span class="flow-done">✓</span></div>
+                    <p class="hash-known" style="display:none">Public hash: <span class="code-stack"><span class="supporter-code-wrap"></span><span class="use-this">&uarr; USE THIS ONE on Ko-fi</span></span><span class="hash-known-note"></span></p>
+                    <p class="hash-private-known" style="display:none">Your private hash (your login, keep it secret):
+                        <span class="hash-private-wrap"></span></p>
+                    <p class="hash-reset-row" style="display:none"><a href="#" class="hash-reset">Not you? Look up a different hash</a></p>
+                    <div class="hash-generate">
+                        <p class="hash-generate-ask"><button type="button" class="hash-generate-btn">Look up / make my hash</button></p>
+                        <p class="hash-form" style="display:none">Your <b>private hash</b> (to look yours up) or a <b>name to play as</b> (to make a new pair):<br>
+                            <input type="text" class="hash-name" maxlength="14" size="15">
+                            <button type="button" class="hash-make">Go</button> <span class="hash-error"></span></p>
+                    </div>
+                    <div class="hash-result" style="display:none">
+                        <p><b>Public hash:</b> <span class="code-stack"><span class="hash-public"></span><span class="use-this">&uarr; USE THIS ONE on Ko-fi</span></span></p>
+                        <p><b>Private hash:</b> <span class="hash-private"></span> &larr; your secret login. <b>Save it!</b>
+                            You'll play as <b class="hash-as"></b>.</p>
+                    </div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="flow-step flow-step2">
+                    <div class="flow-title"><span class="flow-num">2</span> <span>Donate on Ko-fi</span></div>
+                    <p class="flow-line">Put <span class="step2-code"><i>your public hash</i></span> anywhere in your Ko-fi message.</p>
+                    <p class="flow-center"><a class="kofi-button" href="https://ko-fi.com/geoscents" target="_blank" rel="noopener">☕ Donate on Ko-fi</a></p>
+                    <p class="kofi-copied"></p>
+                    <p class="hash-warning">Never put your <b>private</b> hash on Ko-fi!</p>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="flow-step flow-step3">
+                    <div class="flow-title"><span class="flow-num">3</span> <span>Join as your <b>private hash</b></span></div>
+                    <p class="flow-line">Type your private hash in the name box when you join, on any device, and your card shines. ✨</p>
+                </div>
             </div>
-            <div class="hash-result" style="display:none">
-                <p><b>Public hash:</b> <span class="hash-public"></span> &larr; put this in your Ko-fi message.</p>
-                <p><b>Private hash:</b> <span class="hash-private"></span> &larr; your secret login. <b>Don't put this one on
-                    Ko-fi. Save it somewhere!</b>
-                    Your perks only show when you join by typing it in the name box (on any device): you'll play as
-                    <b class="hash-as"></b> with your supporter card.</p>
-            </div>
-            <p style="text-align:center"><a class="kofi-button" href="https://ko-fi.com/geoscents" target="_blank" rel="noopener">Donate on Ko-fi</a></p>
             <p class="supporter-status"></p>
         </div>
     </div>
