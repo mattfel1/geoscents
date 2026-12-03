@@ -1,3 +1,4 @@
+const MAPS = require('../resources/maps.json');
 const CONSTANTS = require('../resources/constants.js')
 
 const MEDALS = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
@@ -379,7 +380,7 @@ class Scoreboard {
             textTransform: 'uppercase',
             letterSpacing: '0.5px',
             padding: '6px 4px 2px 4px',
-        }).text(asIs ? citysrc : 'Players in ' + citysrc);
+        }).text(asIs ? citysrc : 'Players in ' + (MAPS[citysrc] && MAPS[citysrc].tier === 'chrono' ? (MAPS[citysrc].label || MAPS[citysrc].chrono_of) : citysrc));
         if (divider) title.css({ borderTop: '2px dotted #999', marginTop: '8px', paddingTop: '8px' });
         $('#scoreboard').append(title);
     }

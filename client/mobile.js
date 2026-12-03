@@ -28,8 +28,8 @@ const show = () => {
         '<div class="mobile-card" role="dialog" aria-labelledby="mobile-title">' +
         '<div class="mobile-icon">📱➡️💻</div>' +
         '<h2 id="mobile-title">GeoScents is made for a computer</h2>' +
-        '<p>It works on phones, but the map is tiny and tapping precisely is fiddly. ' +
-        'For the real experience, play on a computer with a mouse.</p>' +
+        '<p>It works on phones, but the map is tiny and zooming/panning/tapping is janky. ' +
+        'For a good experience, please play on a computer with a mouse.</p>' +
         '<button type="button" class="mobile-ok">Play anyway</button>' +
         '</div>';
     document.body.appendChild(overlay);

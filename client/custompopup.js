@@ -20,10 +20,20 @@ class CustomPopup {
         if (this.isShowing) this._renderPublicRoomsList();
     }
 
+    // ChronoScents maps go by their short names in the picker ("Modern World" for "Modern World Chrono")
+    static chronoLabel(k) {
+        return MAPS[k] && MAPS[k].tier === 'chrono' ? (MAPS[k].label || MAPS[k].chrono_of || k) : k;
+    }
+    static fromChronoLabel(v) {
+        const key = Object.keys(MAPS).find(k => MAPS[k].tier === 'chrono' && !MAPS[k].hidden && CustomPopup.chronoLabel(k).toLowerCase() === v.toLowerCase());
+        return key || v;
+    }
+
     // Pick a random map from the datalist when the user chose "Random"
     _resolveRandomCitysrc() {
         const input = document.getElementById('requestedCitysrc_choice');
         let citysrc = input ? input.value.trim() : '';
+        if (this.chrono && citysrc) citysrc = CustomPopup.fromChronoLabel(citysrc);
         if ((citysrc === '' || citysrc === 'Random') && this.chrono) {
             // A random ChronoScents map
             const chronoMaps = Object.keys(MAPS).filter(k => MAPS[k].tier === 'chrono' && !MAPS[k].hidden);
@@ -63,7 +73,7 @@ class CustomPopup {
             nameCell.textContent = room.roomLabel || room.roomId;
 
             const mapCell = tr.insertCell();
-            mapCell.innerHTML = (room.flair ? room.flair + ' ' : '') + room.citysrc;
+            mapCell.innerHTML = (room.flair ? room.flair + ' ' : '') + CustomPopup.chronoLabel(room.citysrc);
 
             const playersCell = tr.insertCell();
             playersCell.textContent = room.playerCount;
@@ -176,7 +186,7 @@ class CustomPopup {
             showToggle(false);
             if (nameRow) nameRow.style.display = 'none';
             if (maptitle) maptitle.style.display = 'none';
-            if (citysrcInput && currentCitysrc) citysrcInput.value = currentCitysrc;
+            if (citysrcInput && currentCitysrc) citysrcInput.value = CustomPopup.chronoLabel(currentCitysrc);
             if (submitBtn) submitBtn.value = 'Change Map';
             showRooms(false);
             if (citysrcInput) citysrcInput.focus();

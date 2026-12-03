@@ -228,6 +228,11 @@ const sendFrom = (res, dir, name, options = {}) => {
 app.get('/resources/*.html', (req, res, next) => {
     sendFrom(res, 'resources', req.params['0'] + '.html');
 });
+// Fonts we host ourselves (resources/fonts: the flag-emoji font for Windows, see client.js)
+app.get('/resources/fonts/*.woff2', (req, res, next) => {
+    res.setHeader('Cache-Control', 'public, max-age=2592000');
+    sendFrom(res, 'resources/fonts', req.params['0'] + '.woff2');
+});
 app.get('/resources/images/*.png', (req, res, next) => {
     const wildcard = req.params['0'];
     res.setHeader('Access-Control-Allow-Origin', '*');

@@ -741,6 +741,26 @@
         "chrono_of": "Classical Antiquity",
         "subtitle": "When did it happen? Ancient Mediterranean"
     },
+    "Modern World Biathlon": {
+        "coords": [-180,  180,  -55.1,  81.05],
+        "flair": "🎯",
+        "tier": "chrono",
+        "biathlon": true,
+        "chrono_of": "Misc Trivia",
+        "min_year": 1850,
+        "label": "Modern World Biathlon",
+        "subtitle": "Biathlon: click where it happened, then pick when"
+    },
+    "Classical Antiquity Biathlon": {
+        "hidden": true,
+        "coords": [-10, 60, 20, 52.4],
+        "flair": "🏹",
+        "tier": "chrono",
+        "biathlon": true,
+        "chrono_of": "Classical Antiquity",
+        "label": "Classical Antiquity Biathlon",
+        "subtitle": "Biathlon: click where it happened, then pick when"
+    },
     "Misc Trivia Chrono": {
         "hidden": true,
         "coords": [-180, 180, -55.1, 81.05],

@@ -5,6 +5,8 @@ const CONSTANTS = require('../resources/constants.js');
 const MAPS = require('../resources/maps.json');
 // ChronoScents maps are the "chrono" tier in resources/maps.json ("Moon Chrono", ...)
 const isChrono = (citysrc) => !!(MAPS[citysrc] && MAPS[citysrc].tier === 'chrono');
+// Biathlon: each round is first WHERE (click the map), then WHEN (the timeline); see server/chrono.js
+const isBiathlon = (citysrc) => isChrono(citysrc) && !!MAPS[citysrc].biathlon;
 const toLine = (year) => year < 0 ? year + 1 : year;
 const fromLine = (s) => s > 0 ? s : s - 1;
 const yearLabel = (year) => year < 0 ? (-year) + ' BC' : year < 1000 ? 'AD ' + year : String(year);
@@ -612,6 +614,7 @@ class Chrono {
         this.round = null;
         this.locked = false;
         this.buildClock();
+        this.buildBiathlonSign();
         this.buildPanel();
         setInterval(() => this.tick(), 1000 / 30);
         socket.on('chrono round', (info, where) => this.startRound(info, where));
@@ -676,8 +679,28 @@ class Chrono {
     }
 
     // How many are playing on each floor (server getHist): shown on the door to that floor
-    setFloorCounts(geo, chronoCount) {
+    setFloorCounts(geo, chronoCount, biathlonCount) {
         this.floorCounts = { geo, chrono: chronoCount };
+        if (this.signCount) this.signCount.textContent = (biathlonCount || 0) + ' playing';
+    }
+
+    // Biathlon is half of each game, so it has its own sign on both floors, under the door: the GeoScents globe +
+    // the ChronoScents clock, "biathlon" underneath. It leads to the (first released) biathlon map.
+    buildBiathlonSign() {
+        const target = Object.keys(MAPS).find(k => isBiathlon(k) && !MAPS[k].hidden);
+        if (!target) return;
+        const sign = document.createElement('div');
+        sign.id = 'biathlon-sign';
+        sign.title = 'Biathlon: click where it happened, then pick when';
+        sign.innerHTML = '<div class="bs-logos"><img src="/resources/images/favicon.png" alt=""><span class="bs-plus">+</span><canvas width="22" height="54"></canvas></div>' +
+            '<div class="bs-name">biathlon</div><div class="bs-count">0 playing</div>';
+        document.getElementById('map-container').appendChild(sign);
+        const ctx = sign.querySelector('canvas').getContext('2d');
+        ctx.scale(22 / 240, 54 / 600); // the clock is designed in a 240 x 600 box
+        drawClock(ctx, new Date(), false);
+        this.signCount = sign.querySelector('.bs-count');
+        sign.addEventListener('click', () => this.socket.emit('moveTo', target));
+        this.sign = sign;
     }
 
     // Where the player is (and whether a game is between rounds): which clock and panel to show
@@ -700,6 +723,7 @@ class Chrono {
         if (this.clock.width !== w) this.clock.width = w;
         if (this.clock.height !== h) this.clock.height = h;
         if (mode === 'hidden') this.clockCtx.clearRect(0, 0, w, h);
+        if (this.sign) this.sign.style.display = mode === 'lobby' || mode === 'chronolobby' ? 'block' : 'none'; // both floors' lobbies
     }
 
     // --- The timeline: a big slider laid over the top of the map, right under the target bar ---
@@ -738,6 +762,8 @@ class Chrono {
         const date = this.$('.chrono-date');
         date.addEventListener('input', () => {
             this.dateTouched = true;
+            p.classList.remove('date-ghost'); // a real answer now (see startRound)
+            this.$('.chrono-date-value').classList.remove('ghost');
             this.showDate();
             this.sendDraft();
         });
@@ -815,8 +841,9 @@ class Chrono {
         s = Math.max(parseInt(slider.min), Math.min(parseInt(slider.max), s));
         slider.value = s;
         this.touched = true;
+        this.panel.classList.remove('year-ghost'); // a real answer now (see startRound)
         const bubble = this.$('.chrono-bubble');
-        bubble.classList.remove('untouched');
+        bubble.classList.remove('untouched', 'ghost');
         bubble.style.display = '';
         this.showYear();
         this.sendDraft();
@@ -906,9 +933,19 @@ class Chrono {
         this.$('.chrono-lock').innerHTML = 'Lock in &#9166;';
         const bubble = this.$('.chrono-bubble');
         bubble.textContent = info.min < 0 ? 'drag me \u00b7 or type a year (B = BC, A = AD)' : 'drag me \u00b7 or type a year';
-        bubble.classList.add('untouched');
-        // The hint only in the first round after connecting; after that the bubble appears once they drag
-        bubble.style.display = this.hintShown ? 'none' : '';
+        // Untouched knobs are ghosts (design.css .year-ghost/.date-ghost): leaving one where it starts isn't an answer
+        // (no year = no points, no day = no bonus), so it shouldn't look like one
+        p.classList.add('year-ghost', 'date-ghost');
+        // The "drag me" hint in the first round after connecting; after that a faded "no year yet"
+        if (this.hintShown) {
+            bubble.textContent = 'no year yet';
+            bubble.classList.add('ghost');
+            bubble.classList.remove('untouched');
+        } else {
+            bubble.classList.add('untouched');
+            bubble.classList.remove('ghost');
+        }
+        bubble.style.display = '';
         this.hintShown = true;
         this.drawTicks(info);
         this.showYear();
@@ -921,9 +958,10 @@ class Chrono {
         this.$('.chrono-date').disabled = false;
         this.panel.classList.remove('date-untouched');
         this.$('.chrono-date').value = 182;
-        this.$('.chrono-date-value').textContent = 'pick a ' + (info.dateIsDay ? 'day' : 'month');
+        this.$('.chrono-date-value').textContent = 'not picked = no bonus';
+        this.$('.chrono-date-value').classList.add('ghost');
         this.$('.chrono-date-label').textContent = 'Bonus: choose ' + (info.dateIsDay ? 'day' : 'month');
-        this.hooks.drawOnMap(() => this.hooks.drawStar(where));
+        if (where) this.hooks.drawOnMap(() => this.hooks.drawStar(where)); // (biathlon: no star, the place is half the question)
     }
     drawTicks(info) {
         const ticks = this.$('.chrono-ticks');
@@ -991,7 +1029,12 @@ class Chrono {
         badge.firstChild.textContent = mine !== null && mine !== undefined ? '+' + mine : '+0';
         // On rounds with a date: how much came from the year and how much from the date
         const me = guesses.find(g => g.you);
-        if (this.round.hasDate && me && me.yearPoints !== undefined) {
+        if (this.round.biathlon && me && me.wherePoints !== undefined) { // biathlon: the map half and the timeline half
+            const split = document.createElement('small');
+            split.className = 'chrono-split';
+            split.textContent = '+' + me.wherePoints + ' geo \u00b7 +' + me.points + ' chrono';
+            badge.appendChild(split);
+        } else if (this.round.hasDate && me && me.yearPoints !== undefined) {
             const split = document.createElement('small');
             split.className = 'chrono-split';
             split.textContent = '+' + me.yearPoints + ' year \u00b7 +' + me.datePoints + ' day';
@@ -1083,4 +1126,5 @@ class Chrono {
 
 module.exports = Chrono;
 module.exports.isChrono = isChrono;
+module.exports.isBiathlon = isBiathlon;
 module.exports.parseYear = parseYear;

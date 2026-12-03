@@ -13,6 +13,9 @@ const chrono = require('./chrono.js');
 const isLobbyName = (name) => name === CONSTANTS.LOBBY;
 const activeSupporter = (code) => funding.supporterUntil(code) > Date.now();
 const helpers = require('../resources/helpers.js');
+// Biathlon: each player's WHERE half (a GeoScents click) and then their WHEN half (the ChronoScents timeline)
+const BIATHLON_WHERE = 10;
+const BIATHLON_WHEN = 12;
 const fs = require('fs')
 const fetch = require("node-fetch");
 
@@ -402,7 +405,10 @@ class Room {
     }
 
     playerClicked(socket, playerClick) {
-        if (chrono.isChrono(this.citysrc)) return; // ChronoScents is played on the timeline, not the map
+        // ChronoScents is played on the timeline, not the map (except a biathlon player's WHERE half)
+        const biathlon = chrono.isBiathlon(this.citysrc);
+        if (chrono.isChrono(this.citysrc) && !biathlon) return;
+        if (biathlon && socket != this.joe.id && !(this.players.has(socket.id) && this.players.get(socket.id).bPhase === 'where')) return;
         if (this.players.has(socket.id) || socket == this.joe.id) {
             let player;
             if (socket == this.joe.id) player = this.joe;
@@ -418,13 +424,15 @@ class Room {
                     // city it clicked; trust it only up to the round trip we measured ourselves, and MAX_LAG_CREDIT.
                     let credit = 0;
                     if (socket != this.joe.id && typeof playerClick.elapsed === 'number' && isFinite(playerClick.elapsed) && playerClick.elapsed >= 0) {
-                        const serverElapsed = CONSTANTS.GUESS_DURATION - this.timer;
+                        const serverElapsed = (biathlon ? BIATHLON_WHERE + BIATHLON_WHEN : CONSTANTS.GUESS_DURATION) - this.timer;
                         const cap = Math.min(CONSTANTS.MAX_LAG_CREDIT, (socket.data && socket.data.rtt || 0) + 0.03);
                         credit = Math.max(0, Math.min(cap, serverElapsed - playerClick.elapsed));
                     }
                     player.lagCredit = credit;
                     // late clicks (see LATE_CLICK_GRACE) count as at the buzzer
                     player.clickedAt = Math.min(CONSTANTS.GUESS_DURATION, Math.max(this.timer + credit, 0));
+                    // biathlon: seconds left of the WHERE half (the round's clock also covers the WHEN half)
+                    if (biathlon) player.clickedAt = Math.min(BIATHLON_WHERE, Math.max(this.timer - BIATHLON_WHEN + credit, 0));
                     if (credit > 0) helpers.log('lag credit ' + credit.toFixed(2) + 's (rtt ' + ((socket.data && socket.data.rtt) || 0).toFixed(2) + 's) for ' + player.name + ' in ' + this.roomName);
                     const geo = Geography.pixelToGeo(this.map, player.row, player.col);
                     player.lat = geo['lat'];
@@ -434,6 +442,7 @@ class Room {
                         'row': player.row,
                         'col': player.col
                     }, player.color, player.radius())
+                    if (biathlon && socket != this.joe.id) this.biathlonToWhen(player); // on to their timeline right away
                 }
             }
         }
@@ -886,7 +895,11 @@ class Room {
     }
 
     allPlayersClicked() {
-        const realPlayersClicked = this.players.size > 0 && Array.from(this.players.values()).filter(player => !player.clicked).length === 0;
+        const biathlon = chrono.isBiathlon(this.citysrc);
+        // (biathlon: everyone is done with both halves: locked in, or out of time)
+        const realPlayersClicked = this.players.size > 0 && Array.from(this.players.values()).filter(player => biathlon ? player.bPhase !== 'done' : !player.clicked).length === 0;
+        // (Joe plays like a person: he answers at his own pace, and the reveal waits for him like anyone else)
+        if (biathlon) return realPlayersClicked && (!this.hasJoe || this.joe.bPhase === 'done');
         let joeClicked = true
         if (this.hasJoe) joeClicked = this.joe.clicked;
         return joeClicked && realPlayersClicked;
@@ -934,14 +947,22 @@ class Room {
             if (thisTarget['majorcapital']) capital = "(* COUNTRY CAPITAL)";
             if (thisTarget['minorcapital']) capital = "(† MINOR CAPITAL)";
             socket.emit('fresh map', map);
+            const biathlon = chrono.isBiathlon(this.citysrc);
+            const me = this.players.get(socket.id);
+            const myPhase = biathlon ? (me && me.bPhase !== 'where' ? 'when' : 'where') : null; // each player at their own pace
+            if (biathlon) socket.emit('biathlon phase', myPhase); // before the city, so the page labels it Where? / When?
             socket.emit('draw guess city', citystring, capital, iso2, round);
-            if (chrono.isChrono(this.citysrc)) {
-                const where = Geography.geoToPixel(this.map, parseFloat(this.target['lat']), parseFloat(this.target['lng']));
+            if (myPhase === 'when' && me.biathlonWhere && me.biathlonWhere.clicked) // keep their map click on show
+                socket.emit('draw point', { row: me.row, col: me.col }, me.color, me.radius());
+            if (chrono.isChrono(this.citysrc) && myPhase !== 'where') {
+                // (biathlon: no star, the place is half the question, revealed at the end with everything else)
+                const where = biathlon ? null : Geography.geoToPixel(this.map, parseFloat(this.target['lat']), parseFloat(this.target['lng']));
                 socket.emit('chrono round', chrono.roundInfo(this.target, this.citysrc), where);
                 // Look the photo up now so it's ready (and already in the page's cache) at the reveal
                 this.photoUrl(this.target).then((url) => {
                     if (url) socket.emit('preload photo', url);
                 }).catch(() => {});
+                if (biathlon && me && me.bPhase === 'done' && me.chronoGuess) socket.emit('chrono locked', me.chronoGuess);
             }
         } else if (this.state === CONSTANTS.REVEAL_STATE) {
             const thisTarget = Geography.stringifyTarget(this.target, this.citysrc);
@@ -964,9 +985,11 @@ class Room {
                     points: p.chronoResult.points,
                     yearPoints: p.chronoResult.yearPoints,
                     datePoints: p.chronoResult.bonus,
+                    wherePoints: p.biathlonWhere ? p.biathlonWhere.points : undefined,
                     you: p.id === socket.id,
                 }));
                 socket.emit('chrono reveal', chrono.answerInfo(this.target), guesses, where);
+                if (chrono.isBiathlon(this.citysrc)) this.revealAll(socket); // everyone's map clicks, distances and the answer
                 this.drawPhoto(socket, this.target).catch(() => {});
                 return; // (points show in the timeline's answer badge, not the usual box, which the timeline would cover)
             }
@@ -1007,6 +1030,18 @@ class Room {
     }
 
     processJoe() {
+        if (chrono.isBiathlon(this.citysrc)) {
+            const joe = this.joe;
+            if (this.state !== CONSTANTS.GUESS_STATE) return;
+            if (joe.bPhase === 'where' && BIATHLON_WHERE + BIATHLON_WHEN - this.timer >= this.joeGeoTime) {
+                const at = Geography.geoToPixel(this.map, this.joeLat, this.joeLon);
+                Object.assign(joe, { clicked: true, clickedAt: Math.max(0, this.timer - BIATHLON_WHEN), lat: this.joeLat, lon: this.joeLon, row: at.row, col: at.col });
+                this.biathlonToWhen(joe);
+            } else if (joe.bPhase === 'when' && joe.whenStart - this.timer >= this.joeTime) {
+                Object.assign(joe, { clicked: true, clickedAt: Math.max(0, BIATHLON_WHEN - (joe.whenStart - this.timer)), chronoGuess: this.joeChronoGuess, bPhase: 'done' });
+            }
+            return;
+        }
         if (chrono.isChrono(this.citysrc)) {
             if (!this.joe.clicked && this.timer <= this.joeTime && this.state === CONSTANTS.GUESS_STATE) {
                 this.joe.clicked = true;
@@ -1147,6 +1182,13 @@ class Room {
                     // ChronoScents' Average Joe guesses a plausible year a few seconds in
                     this.joeTime = 2 + Math.random() * 6;
                     this.joeChronoGuess = chrono.joeGuess(this.target, this.citysrc);
+                    // Biathlon: each player first WHERE (the map), then WHEN (the timeline), at their own pace; Joe clicks
+                    // somewhere near-ish a few seconds in, then picks his year a few seconds after that
+                    if (chrono.isBiathlon(this.citysrc)) {
+                        this.joeGeoTime = 2 + Math.random() * 5;
+                        this.joeLat = Math.max(-80, Math.min(80, parseFloat(this.target['lat']) + (Math.random() - 0.5) * 8));
+                        this.joeLon = parseFloat(this.target['lng']) + (Math.random() - 0.5) * 12;
+                    }
                 } else {
                     [this.joeTime, this.joeLat, this.joeLon] = helpers.joeData(this.map, Geography.stringifyTarget(this.target, this.citysrc).string);
                 }
@@ -1158,7 +1200,9 @@ class Room {
                 this.playedCities[this.round] = this.target;
                 this.clearStudyPoints()
                 this.played_targets.push(Geography.stringifyTarget(this.target, this.citysrc)['string'])
-                this.stateTransition(CONSTANTS.GUESS_STATE, chrono.isChrono(this.citysrc) ? chrono.DURATION : CONSTANTS.GUESS_DURATION);
+                // (biathlon: the room's clock covers both halves; each player has their own clock within it)
+                this.stateTransition(CONSTANTS.GUESS_STATE, chrono.isBiathlon(this.citysrc) ? BIATHLON_WHERE + BIATHLON_WHEN :
+                    chrono.isChrono(this.citysrc) ? chrono.DURATION : CONSTANTS.GUESS_DURATION);
             } else if (this.state === CONSTANTS.GUESS_STATE) {
                 if (this.allReboot()) {
                     if (this.hasJoe) this.joe.deepReset(this.players.values().size);
@@ -1171,6 +1215,7 @@ class Room {
                 }
                 // Clicks from slow connections can arrive just after the timer runs out, so hold the round open a
                 // moment for them (they're scored as clicked at the buzzer). If everyone clicked, end right away.
+                if (chrono.isBiathlon(this.citysrc)) this.biathlonTick();
                 if (this.allPlayersClicked() || this.timer <= -CONSTANTS.LATE_CLICK_GRACE) {
                     this.updateScores();
                     this.sortPlayers();
@@ -1183,7 +1228,9 @@ class Room {
                         this.recordPersonalHistory();
                         this.printSummary(this.winner.getName(), this.winner.score, this.winner.color);
                     }
-                    this.stateTransition(CONSTANTS.REVEAL_STATE, reveal_duration);
+                    // biathlon has two answers to take in, so a longer reveal
+                    const biathlonReveal = this.allGrind() ? chrono.BIATHLON_REVEAL_GRIND : chrono.BIATHLON_REVEAL;
+                    this.stateTransition(CONSTANTS.REVEAL_STATE, chrono.isBiathlon(this.citysrc) && !process.env.DEBUG_MODE ? biathlonReveal : reveal_duration);
                     this.recorded = false
                     this.timerColor = CONSTANTS.REVEAL_COLOR;
                 }
@@ -1229,8 +1276,12 @@ class Room {
             this.onSecond(() => {
                 const timerColor = this.timerColor;
                 const timer = this.timer;
-                this.clients.forEach(function(socket, id) {
-                    socket.emit('draw timer', Math.max(0, Math.floor(((timer * 1000)) / 1000)), timerColor)
+                const biathlonGuess = chrono.isBiathlon(this.citysrc) && this.state === CONSTANTS.GUESS_STATE;
+                this.clients.forEach((socket, id) => {
+                    let t = timer;
+                    const p = biathlonGuess && this.players.get(id);
+                    if (p) t = p.bPhase === 'where' ? timer - BIATHLON_WHEN : p.bPhase === 'when' ? BIATHLON_WHEN - (p.whenStart - timer) : 0; // their own clock
+                    socket.emit('draw timer', Math.max(0, Math.floor(((t * 1000)) / 1000)), timerColor)
                 })
             })
         }
@@ -1328,6 +1379,8 @@ class Room {
     // scored at the buzzer; a locked-in guess is final, like a map click.
     chronoGuess(socket, raw, final, elapsed) {
         if (!chrono.isChrono(this.citysrc) || this.state !== CONSTANTS.GUESS_STATE) return;
+        const biathlon = chrono.isBiathlon(this.citysrc);
+        if (biathlon && !(this.players.has(socket.id) && this.players.get(socket.id).bPhase === 'when')) return;
         const player = this.players.get(socket.id);
         const guess = chrono.cleanGuess(raw, this.citysrc);
         if (!player || !guess || player.clicked) return;
@@ -1342,12 +1395,60 @@ class Room {
         // Same lag credit as map clicks (see playerClicked)
         let credit = 0;
         if (typeof elapsed === 'number' && isFinite(elapsed) && elapsed >= 0) {
-            const serverElapsed = chrono.DURATION - this.timer;
+            const serverElapsed = biathlon ? player.whenStart - this.timer : chrono.DURATION - this.timer;
             const cap = Math.min(CONSTANTS.MAX_LAG_CREDIT, (socket.data && socket.data.rtt || 0) + 0.03);
             credit = Math.max(0, Math.min(cap, serverElapsed - elapsed));
         }
         player.clickedAt = Math.min(chrono.DURATION, Math.max(this.timer + credit, 0));
+        if (biathlon) { // seconds left of their own WHEN half
+            player.clickedAt = Math.min(BIATHLON_WHEN, Math.max(BIATHLON_WHEN - (player.whenStart - this.timer) + credit, 0));
+            player.bPhase = 'done';
+        }
         socket.emit('chrono locked', guess);
+    }
+
+    // Biathlon, per player: their WHERE half is over (they clicked, or their 10s ran out). Score the map click (worth
+    // BIATHLON_HALF; shown at the reveal) and start their own WHEN half on the timeline. The click stays in
+    // row/col/geoError for the reveal; 'clicked' and 'clickedAt' are reused for the timeline.
+    biathlonToWhen(player) {
+        const target = this.target,
+            map = this.map;
+        let points = 0;
+        if (player.clicked) {
+            const merc = Geography.geoToPixel(map, parseFloat(target['lat']), parseFloat(target['lng']));
+            player.geoError = Geography.calcGeoDist(player.lat, player.lon, parseFloat(target['lat']), parseFloat(target['lng']));
+            player.mercError = Geography.mercDist(map, player.row, player.col, merc['row'], merc['col']);
+            // Geography.score's clock is the usual 10s round, which is exactly the WHERE half
+            points = Math.floor(Geography.score(map, player.geoError, player.mercError, player.clickedAt) * chrono.BIATHLON_HALF / chrono.MAX_POINTS);
+        } else {
+            player.geoError = 999999;
+            player.mercError = 9999;
+        }
+        player.biathlonWhere = { points, clicked: player.clicked };
+        player.clicked = false;
+        player.clickedAt = 0;
+        player.chronoGuess = null;
+        player.chronoDraft = null;
+        player.bPhase = 'when';
+        player.whenStart = this.timer;
+        const socket = this.clients.get(player.id);
+        if (socket) this.drawCommand(socket); // just this player: "When?", their map dot, and the timeline
+    }
+
+    // Biathlon, each tick of the guess state: move on whoever's WHERE half ran out, and close whoever's WHEN half did
+    // (their slider counts, at the buzzer). Late answers from slow connections get LATE_CLICK_GRACE, as usual.
+    biathlonTick() {
+        const everyone = Array.from(this.players.values()).concat(this.hasJoe ? [this.joe] : []);
+        everyone.forEach((player) => {
+            if (player.bPhase === 'where' && this.timer <= BIATHLON_WHEN - CONSTANTS.LATE_CLICK_GRACE) {
+                player.clicked = false;
+                this.biathlonToWhen(player);
+            } else if (player.bPhase === 'when' && player.whenStart - this.timer >= BIATHLON_WHEN + CONSTANTS.LATE_CLICK_GRACE) {
+                player.bPhase = 'done';
+                const socket = this.clients.get(player.id);
+                if (socket && player.chronoDraft) socket.emit('chrono locked', player.chronoDraft); // time's up: this is their answer
+            }
+        });
     }
 
     // ChronoScents scoring (instead of map distance): see server/chrono.js
@@ -1361,14 +1462,29 @@ class Room {
                 secondsLeft = 0;
             }
             const result = chrono.score(event, guess, secondsLeft, this.citysrc);
+            const biathlon = chrono.isBiathlon(this.citysrc);
+            const where = biathlon ? (player.biathlonWhere || { points: 0 }) : null;
+            if (biathlon) { // the timeline half is worth BIATHLON_HALF of the round, the map half the rest
+                const k = chrono.BIATHLON_HALF / chrono.MAX_POINTS;
+                result.yearPoints = Math.floor(result.yearPoints * k);
+                result.bonus = Math.floor(result.bonus * k);
+                result.points = result.yearPoints + result.bonus;
+            }
             // (locked/secondsLeft/target are for recordChronoGuesses)
             player.chronoResult = guess ? Object.assign({ guess, locked: !!player.clicked, secondsLeft, target: event }, result) : null;
-            const points = result.points;
+            const points = result.points + (where ? where.points : 0);
             player.score = Math.floor(player.score + points);
             player.lastRoundPoints = points;
             const left = Math.floor(secondsLeft * 10) / 10;
             let line = '<span class="h-miss">did not guess</span>';
-            if (guess) {
+            if (biathlon && (guess || where.clicked)) {
+                const km = where.clicked ? (player.geoError > 10 ? Math.floor(player.geoError) + ' km' : Math.floor(player.geoError * 1000) + ' m') : 'no click';
+                line = '<span class="h-num"><b>' + points + '</b> pts</span>' +
+                    '<span class="h-num">' + km + '</span>' +
+                    '<span class="h-num">' + (guess ? result.off + ' yrs off' : 'no year') + '</span>' +
+                    '<span class="h-crowd">+' + where.points + ' geo &middot; +' + result.points + ' chrono' +
+                    (guess ? ' &middot; guessed ' + chrono.yearLabel(guess.year) : '') + '</span>';
+            } else if (guess) {
                 const date = event.month && guess.doy !== undefined ? ', ' + chrono.doyLabel(guess.doy) : '';
                 line = '<span class="h-num"><b>' + points + '</b> pts</span>' +
                     '<span class="h-num">' + result.off + ' yrs off</span>' +

@@ -2,6 +2,8 @@ const CONSTANTS = require('../resources/constants.js');
 const MAPS = require('../resources/maps.json');
 // The ChronoScents maps (resources/maps.json tier "chrono"): the rooms on the ChronoScents side
 const CHRONO_MAPS = Object.keys(MAPS).filter(k => MAPS[k].tier === 'chrono' && !MAPS[k].hidden); // "hidden": not released yet
+// The room buttons are the plain ChronoScents maps (biathlon has its own sign under the door, client/chrono.js)
+const CHRONO_BUTTONS = CHRONO_MAPS.filter(k => !MAPS[k].biathlon);
 
 class Commands {
     constructor(socket) {
@@ -258,7 +260,10 @@ class Commands {
 
         if (this.chronoSide) {
             // One standing room per ChronoScents map, labelled with its GeoScents map's name
-            CHRONO_MAPS.forEach((k, i) => grid.append(this.roomButton(k, 'chrono' + i, false, MAPS[k].label || MAPS[k].chrono_of)));
+            CHRONO_BUTTONS.forEach((k, i) => {
+                const button = this.roomButton(k, 'chrono' + i, false, MAPS[k].label || MAPS[k].chrono_of);
+                grid.append(button);
+            });
         } else {
             grid.append(this.roomButton(CONSTANTS.DAILY_TRIVIA, "daily_trivia", true));
             grid.append(this.roomButton(CONSTANTS.WORLD, "world"));
@@ -345,7 +350,7 @@ class Commands {
         this.bindClick(room, CONSTANTS.OCEANIA, "oceania", socket)
         this.bindClick(room, CONSTANTS.SAMERICA, "samerica", socket)
         this.bindClick(room, CONSTANTS.DAILY_REGION, "daily_region", socket)
-        CHRONO_MAPS.forEach((k, i) => this.bindClick(room, k, 'chrono' + i, socket));
+        CHRONO_BUTTONS.forEach((k, i) => this.bindClick(room, k, 'chrono' + i, socket));
         $('#private_button').bind("click", () => {
             // On the ChronoScents side, a new custom room picks from the ChronoScents maps (client.js)
             if (this.chronoSide && !this.isPrivate && !this.isPublic && this.onChronoCustom) this.onChronoCustom();

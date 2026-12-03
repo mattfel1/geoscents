@@ -15,6 +15,10 @@ const CustomPopup = require('./custompopup.js');
 const FamerPopup = require('./famerpopup.js');
 const HelpPopup = require('./helppopup.js');
 const mobile = require('./mobile.js');
+// Windows has no flag emoji (Chrome/Edge/Opera there show "EU" for 🇪🇺). If this browser can't draw them, load a
+// flags-only font (Twemoji Country Flags, hosted by us) that the CSS puts first in line under html.flag-font
+if (require('country-flag-emoji-polyfill').polyfillCountryFlagEmojis('Twemoji Country Flags', '/resources/fonts/TwemojiCountryFlags.woff2'))
+    document.documentElement.classList.add('flag-font');
 const Chat = require('./chat.js');
 const {
     goldConfetti,
@@ -245,7 +249,7 @@ $(document).ready(function() {
             tier: 'special',
             flair: ''
         }].concat(Object.keys(MAPS).filter(k => MAPS[k].tier === 'chrono' && !MAPS[k].hidden).map(k => ({
-            name: k,
+            name: MAPS[k].label || MAPS[k].chrono_of || k, // the short name; custompopup.js maps it back to the map's key
             tier: 'chrono',
             flair: MAPS[k].flair || '',
             subtitle: MAPS[k].subtitle || ''
@@ -702,7 +706,8 @@ $(document).ready(function() {
 
     const commands = new Commands(socket);
     socket.on('update counts', (newdict) => {
-        if (chronoReady()) chronoReady().setFloorCounts(newdict._geoFloor || 0, newdict._chronoFloor || 0);
+        if (chronoReady()) chronoReady().setFloorCounts(newdict._geoFloor || 0, newdict._chronoFloor || 0,
+            Object.keys(MAPS).filter(k => Chrono.isBiathlon(k)).reduce((n, k) => n + (newdict[k] || 0), 0));
         if (!booted) {
             commands.updateCounts(newdict);
             commands.postButtons();
@@ -725,7 +730,13 @@ $(document).ready(function() {
         ownClick.guessing = false;
         if (chronoReady()) chronoReady().betweenGames();
         betweenGames = true;
-        commands.drawCommand(" seconds until new " + map + " game auto-starts...", "", "", "", round, true, false, false)
+        // While waiting: the map's name (short downstairs) between its Hall of Fame flair, so players see what it awards
+        // (from the map name the server sends with this message: myCitysrc may still be the room we just left)
+        const key = Object.keys(MAPS).find(k => k.toUpperCase() === map) || myCitysrc;
+        const info = MAPS[key];
+        let name = info && info.tier === 'chrono' ? (info.label || info.chrono_of).toUpperCase() : map;
+        if (info && info.flair) name = info.flair + " " + name + " " + info.flair;
+        commands.drawCommand(" seconds until new " + name + " game auto-starts...", "", "", "", round, true, false, false)
     });
     socket.on('draw begin', (map, time, round, allgrind) => {
         ownClick.guessing = false;
@@ -736,6 +747,12 @@ $(document).ready(function() {
         if (time === CONSTANTS.BEGIN_GAME_DURATION && !allgrind) sounds.playGameBeginSound();
         else if (time === CONSTANTS.BEGIN_GAME_DURATION_GRIND && allgrind) sounds.playGrindGameBeginSound();
     });
+    // Biathlon rounds come in two halves: 'where' (click the map) then 'when' (the timeline)
+    let biathlonPhase = null;
+    socket.on('biathlon phase', (phase) => {
+        biathlonPhase = phase;
+        if (phase === 'where' && chronoReady()) chronoReady().hidePanel(); // the map first, no timeline yet
+    });
     socket.on('draw guess city', (city, capital, iso2, round) => {
         // Stopwatch for lag credit: when this page saw the city (once per round, in case the city is redrawn)
         if (!ownClick.guessing || ownClick.round !== round) {
@@ -745,7 +762,8 @@ $(document).ready(function() {
         ownClick.guessing = true;
         ownClick.drawn = null;
         ownClick.skipEcho = false;
-        commands.drawCommand(Chrono.isChrono(myCitysrc) ? "When?       " : "Find!       ", city, capital, iso2, round, false, false, true);
+        const label = Chrono.isBiathlon(myCitysrc) && biathlonPhase === 'where' ? "Where?      " : Chrono.isChrono(myCitysrc) ? "When?       " : "Find!       ";
+        commands.drawCommand(label, city, capital, iso2, round, false, false, true);
         sounds.playRoundBeginSound();
     });
     socket.on('draw study city', (target, city, capital, iso2, row, col) => {
@@ -911,6 +929,7 @@ $(document).ready(function() {
         const inLobby = myMap === CONSTANTS.LOBBY;
         const chronoSide = (inLobby && chronoView) || Chrono.isChrono(myCitysrc);
         document.body.classList.toggle('chrono-theme', chronoSide);
+        document.body.classList.toggle('biathlon-theme', !inLobby && Chrono.isBiathlon(myCitysrc)); // a mix of both
         commands.chronoSide = chronoSide;
         helppopup.chrono = chronoSide; // the "?" tutorial explains the side you're on
         map.chronoLobby = inLobby && chronoView;

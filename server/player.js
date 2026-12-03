@@ -76,6 +76,9 @@ class Player {
         this.histCount = this.histCount + 1;
         this.chronoGuess = null; // ChronoScents: the locked-in { year, doy } (server/chrono.js)
         this.chronoDraft = null; // ...and where their slider is, scored at the buzzer if they never lock in
+        this.biathlonWhere = null; // biathlon: { points, clicked } of the round's map half (server/room.js)
+        this.bPhase = 'where'; // biathlon: this player's half of the round: 'where' (map), 'when' (timeline), 'done'
+        this.whenStart = null; // ...and the room clock's value when their 'when' half started
     }
 
     deepReset(rank) {

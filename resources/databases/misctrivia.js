@@ -753,6 +753,28 @@ module.exports = {
             "wiki": "https://en.wikipedia.org/wiki/Trinity_(nuclear_test)"
         },
         {
+            "city": "Atomic Bombing of Hiroshima",
+            "city_ascii": "",
+            "lat": 34.394722,
+            "lng": 132.454722,
+            "country": "",
+            "iso2": "JP",
+            "population": 0,
+            "capital": "",
+            "wiki": "https://en.wikipedia.org/wiki/Atomic_bombings_of_Hiroshima_and_Nagasaki"
+        },
+        {
+            "city": "Atomic Bombing of Nagasaki",
+            "city_ascii": "",
+            "lat": 32.773611,
+            "lng": 129.863611,
+            "country": "",
+            "iso2": "JP",
+            "population": 0,
+            "capital": "",
+            "wiki": "https://en.wikipedia.org/wiki/Atomic_bombings_of_Hiroshima_and_Nagasaki"
+        },
+        {
             "city": "Area 51",
             "city_ascii": "",
             "lat": 37.233333,

@@ -17,6 +17,12 @@ const MAX_BONUS = 100;
 const THIS_YEAR = new Date().getFullYear();
 
 const isChrono = (citysrc) => !!(MAPS[citysrc] && MAPS[citysrc].tier === 'chrono');
+// Biathlon maps (a ChronoScents map with "biathlon": true): each round is first WHERE (a GeoScents map click, up to
+// BIATHLON_HALF points) and then WHEN (the timeline, also up to BIATHLON_HALF), so a perfect game is still 6600
+const isBiathlon = (citysrc) => isChrono(citysrc) && !!MAPS[citysrc].biathlon;
+const BIATHLON_HALF = 300;
+const BIATHLON_REVEAL = 8; // seconds: two answers to take in (grind: BIATHLON_REVEAL_GRIND)
+const BIATHLON_REVEAL_GRIND = 4;
 // The GeoScents map a ChronoScents map is played on ("Moon Chrono" -> "Moon")
 const mapOf = (citysrc) => isChrono(citysrc) ? MAPS[citysrc].chrono_of : citysrc;
 
@@ -114,6 +120,7 @@ const roundInfo = (event, citysrc) => {
         name: event.chrono_label,
         place: event.country || '',
         hasDate: !!event.month,
+        biathlon: isBiathlon(citysrc),
         dateIsDay: !!event.day,
         min: r.min,
         max: r.max,
@@ -206,6 +213,10 @@ const joeGuess = (event, citysrc) => {
 
 module.exports = {
     DURATION,
+    isBiathlon,
+    BIATHLON_HALF,
+    BIATHLON_REVEAL,
+    BIATHLON_REVEAL_GRIND,
     MAX_POINTS,
     isChrono,
     mapOf,
