@@ -333,7 +333,14 @@ class Commands {
             socket.emit('shiftHue', shift);
             this.refocus()
         });
-        if (this.chronoSide) {
+        // Biathlon rooms belong to both floors: only a Lobby button, back to the side you came from (client.js)
+        if (this.biathlonRoom) $('#commands .room-btn-grid').children().not('#lobby_button').remove();
+        if (this.biathlonRoom) {
+            $('#lobby_button').bind("click", () => {
+                this.onBiathlonLobby();
+                this.refocus();
+            });
+        } else if (this.chronoSide) {
             // The lobby is shared; this goes to its ChronoScents side (client.js)
             $('#lobby_button').bind("click", () => {
                 this.onChronoLobby();

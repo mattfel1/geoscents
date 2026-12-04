@@ -596,6 +596,7 @@ $(document).ready(function() {
     // The lobby is shared by GeoScents and ChronoScents; chronoView is which of the two this page is showing (the
     // clock switches to ChronoScents, the globe back). ChronoScents game rooms are always on the ChronoScents side.
     let chronoView = false;
+    let lastLobbySide = false; // which side of the lobby they were last on (chronoView there): biathlon's Lobby button goes back to it
     let applySide = () => {}; // set up once the ChronoScents module exists (below)
     const ownClick = {
         guessing: false,
@@ -930,6 +931,8 @@ $(document).ready(function() {
         const chronoSide = (inLobby && chronoView) || Chrono.isChrono(myCitysrc);
         document.body.classList.toggle('chrono-theme', chronoSide);
         document.body.classList.toggle('biathlon-theme', !inLobby && Chrono.isBiathlon(myCitysrc)); // a mix of both
+        if (inLobby) lastLobbySide = chronoView;
+        commands.biathlonRoom = !inLobby && Chrono.isBiathlon(myCitysrc);
         commands.chronoSide = chronoSide;
         helppopup.chrono = chronoSide; // the "?" tutorial explains the side you're on
         map.chronoLobby = inLobby && chronoView;
@@ -946,6 +949,7 @@ $(document).ready(function() {
     };
     commands.onGeoLobby = () => toLobby(false);
     commands.onChronoLobby = () => toLobby(true);
+    commands.onBiathlonLobby = () => toLobby(lastLobbySide);
     // A new custom room on the ChronoScents side picks from the ChronoScents maps
     commands.onChronoCustom = () => custompopup.showPopup(myRoomName, myCitysrc, { chrono: true });
     commands.onCrowdToggle = () => {
