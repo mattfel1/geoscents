@@ -32,16 +32,23 @@ const layout = (on) => {
 
 const fill = () => {
     lastFill = Date.now();
+    // Each push() fills the next empty <ins>. Replacing the <ins> before Google's script has loaded leaves extra pushes
+    // queued with nothing to fill, and it throws "All 'ins' elements ... already have ads" (seen 2026-12-04, from a
+    // join that fired twice). So the callers below never refill within MIN_REFRESH_MS, and this pushes once per slot.
     Object.entries(SLOTS).forEach(([id, slot]) => {
         const ins = $('<ins class="adsbygoogle" style="display:inline-block;width:728px;height:90px"></ins>')
             .attr({ 'data-ad-client': AD_CLIENT, 'data-ad-slot': slot });
         $('#' + id).empty().append(ins);
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
+        try {
+            (window.adsbygoogle = window.adsbygoogle || []).push({});
+        } catch (e) {} // (a slot Google won't fill isn't worth a client error report)
     });
 };
 
 // Called when the player joins, with whether they left ads on
 const start = (on) => {
+    // Joining twice in quick succession (double-clicked Join, a rejoin): the ads already being shown are fine
+    if (on && enabled && Date.now() - lastFill < MIN_REFRESH_MS) return;
     enabled = on;
     try {
         localStorage.setItem('show_ads', on);

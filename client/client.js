@@ -737,7 +737,8 @@ $(document).ready(function() {
         const info = MAPS[key];
         let name = info && info.tier === 'chrono' ? (info.label || info.chrono_of).toUpperCase() : map;
         if (info && info.flair) name = info.flair + " " + name + " " + info.flair;
-        commands.drawCommand(" seconds until new " + name + " game auto-starts...", "", "", "", round, true, false, false)
+        // (keep "YOU ARE READY!" if they already clicked: this is re-sent mid-countdown, e.g. after hovering a study point)
+        commands.drawCommand(" seconds until new " + name + " game auto-starts...", "", "", "", round, true, clickedReady, false)
     });
     socket.on('draw begin', (map, time, round, allgrind) => {
         ownClick.guessing = false;
