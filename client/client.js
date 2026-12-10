@@ -15,6 +15,7 @@ const CustomPopup = require('./custompopup.js');
 const FamerPopup = require('./famerpopup.js');
 const HelpPopup = require('./helppopup.js');
 const mobile = require('./mobile.js');
+const perfect = require('./perfect.js');
 // Windows has no flag emoji (Chrome/Edge/Opera there show "EU" for 🇪🇺). If this browser can't draw them, load a
 // flags-only font (Twemoji Country Flags, hosted by us) that the CSS puts first in line under html.flag-font
 if (require('country-flag-emoji-polyfill').polyfillCountryFlagEmojis('Twemoji Country Flags', '/resources/fonts/TwemojiCountryFlags.woff2'))
@@ -658,7 +659,11 @@ $(document).ready(function() {
         const perfect = score >= perfect_limit ? 'PERFECT SCORE!!!! ' : '';
         socket.emit("announcement", '<b>WOW!! ' + perfect + nameCard(color, name) + sysMsg('made it into the hall of fame with ' + score + ' points in ' + room + '!!!') + '</b><br>');
         goldConfetti();
-        document.getElementById('hof-popup-msg').innerHTML = 'You scored <b style="color:' + color + '">' + score + '</b> points in <b>' + room + '</b>!';
+        // A perfect game gets its own moment (player feedback 2026-12-10), not just the usual Hall of Fame one
+        document.getElementById('hof-popup-title').textContent = perfect ? '\ud83d\udc51 PERFECT GAME! \ud83d\udc51' : '\ud83c\udfc6 HALL OF FAME! \ud83c\udfc6';
+        document.getElementById('hof-popup-msg').innerHTML = perfect ?
+            'Every single round spot on: a perfect <b style="color:' + color + '">' + score + '</b> in <b>' + room + '</b>!<br><span style="font-size:13px;color:#8a6d00">That earns the \ud83d\udc51 crown next to your name in the Hall of Fame.</span>' :
+            'You scored <b style="color:' + color + '">' + score + '</b> points in <b>' + room + '</b>!';
         document.getElementById('hof-hash-display').textContent = hash;
         document.getElementById('hof-copy-btn').onclick = () => {
             navigator.clipboard.writeText(hash).then(() => {
@@ -961,7 +966,11 @@ $(document).ready(function() {
     // The reveal: the crowd glow (if on and there's data), then a box with the share of past players you beat (large)
     // and, small underneath, your points this round and your goal, so it's all on the map. Built now, so redraws
     // (Alt+C) show the same numbers.
+    // A perfect round (the full 600): a gold halo with a crackle of lightning around the answer (client/perfect.js)
+    socket.on('fresh map', () => perfect.clear()); // (a new round, or the map redrawn)
     socket.on('crowd', (points, beat, answer) => {
+        if (answer && scoreboard.myRoundPoints >= CONSTANTS.PERFECT_SCORE / CONSTANTS.GAME_ROUNDS)
+            perfect.show(document.getElementById('map-container'), answer.col + 'px', answer.row + 'px');
         const small = [];
         if (scoreboard.myRoundPoints >= 0) small.push({ text: '+' + scoreboard.myRoundPoints + ' pts', color: '#c05a00' });
         const goal = scoreboard.goalLine();

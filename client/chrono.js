@@ -3,6 +3,7 @@
 const CONSTANTS = require('../resources/constants.js');
 
 const MAPS = require('../resources/maps.json');
+const perfect = require('./perfect.js');
 // ChronoScents maps are the "chrono" tier in resources/maps.json ("Moon Chrono", ...)
 const isChrono = (citysrc) => !!(MAPS[citysrc] && MAPS[citysrc].tier === 'chrono');
 // Biathlon: each round is first WHERE (click the map), then WHEN (the timeline); see server/chrono.js
@@ -1041,6 +1042,20 @@ class Chrono {
             badge.appendChild(split);
         }
         this.hooks.drawOnMap(() => this.hooks.drawStar(where));
+        // Perfect answers light up (client/perfect.js). The timeline half: the full 600 (biathlon: its 300) lights the
+        // answer on the timeline, and the date's too. Biathlon's map half is judged on its own: a full 300 there lights
+        // the answer on the map, so each half that was perfect gets its own lightning.
+        const full = this.round.biathlon ? 300 : 600;
+        if (me && me.points >= full) {
+            [this.$('.chrono-marks .chrono-star'), answer.month && this.round.hasDate ? this.$('.chrono-date-marks .chrono-star') : null]
+                .forEach(star => star && perfect.show(star, '50%', '50%', { small: true, tag: false }));
+            const tag = document.createElement('small');
+            tag.className = 'chrono-perfect';
+            tag.textContent = 'PERFECT!';
+            badge.appendChild(tag);
+        }
+        if (this.round.biathlon && where && me && me.wherePoints >= 300)
+            perfect.show(document.getElementById('map-container'), where.col + 'px', where.row + 'px');
     }
 
     // --- Between games: the last game's events on the timeline (hover for the photo, click for Wikipedia) ---
