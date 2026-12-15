@@ -771,6 +771,10 @@ io.on('connection', (socket) => {
                 rooms[CONSTANTS.LOBBY].whisperMessage(socket, "<b>Changing flair to blank because your flair was invalid: " + flair + "</b><br>", () => {});
                 flair = ""
             }
+            // The 👑 crown: only for a flair whose map this famer has a perfect game on (the page asks for it, so check)
+            const famerEntry = famerhash ? famers.get(famerhash) : null;
+            perfect = perfect === true && !!flair && !!famerEntry && Array.isArray(famerEntry['perfect']) &&
+                famerEntry['perfect'].some(map => helpers.flairToEmoji(map) == flair);
 
 
             // If player has flair now, then use the name they chose during flair selection instead of their secret hash

@@ -41,8 +41,9 @@ class FamerPopup {
         }
 
         // hide popup when user clicks on close button or if user clicks anywhere outside the container
+        // (closing without choosing: join with no flair. This used to read the chosen flair's label, which only exists in the
+        // submit handler below, so it threw and the join never happened: client error reports 2026-12-14)
         $('.close-btn, .overlay-bg').unbind().click(function() {
-            const perfect = flair_country.includes('👑');
             join({
                 'name': name,
                 'color': color,
@@ -80,8 +81,8 @@ class FamerPopup {
 
             if (!choseFlair()) {
                 var flair = $(this).find("#requestedFlair").val()
-                var flair_country = $(this).find("#requestedFlair :selected").text();
-                const perfect = flair_country.includes('👑');
+                var flair_label = $(this).find("#requestedFlair :selected").text(); // e.g. "🌐👑World": the 👑 marks a map with a perfect game
+                const perfect = flair_label.includes('👑');
                 localStorage.setItem("selected_famer_flair", $('#requestedFlair').val());
                 join({
                     'name': name,
