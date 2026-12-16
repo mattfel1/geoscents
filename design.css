@@ -739,6 +739,20 @@ img.coin-piece { object-fit: cover; }
 .rain-preview { font-size: 12px; padding: 1px 8px; margin-left: 4px; cursor: pointer; }
 .hash-error.hash-info { color: #333; font-size: 13px; }
 .hash-known-note { font-size: 12px; color: #555; }
+/* Booted for inactivity (client.js 'draw booted'): the whole game goes grey and still, with a card on the map */
+body.booted #map-container canvas, body.booted #map-container .chrono-panel, body.booted #chrono-panel,
+body.booted #history, body.booted #gamehist, body.booted #scoreboard, body.booted #leaderboard, body.booted #commands,
+body.booted #msg_text, body.booted #chat, body.booted #biathlon-sign, body.booted #command-bar {
+    filter: grayscale(1); opacity: 0.45; pointer-events: none; }
+body.booted #msg_text { background: #ddd; }
+#booted-card { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 50; width: 420px; text-align: center;
+    background: #fff; border-radius: 14px; padding: 22px 26px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); font-family: Arial, sans-serif; }
+#booted-card .booted-icon { font-size: 44px; line-height: 1; }
+#booted-card h2 { margin: 8px 0 6px; font-size: 22px; color: #333; }
+#booted-card p { margin: 0 0 16px; color: #555; font-size: 15px; }
+#booted-rejoin { font-size: 18px; font-weight: bold; padding: 10px 34px; border-radius: 24px; border: none; background: #1F77B4; color: #fff; cursor: pointer; }
+#booted-rejoin:hover { background: #17609a; }
+
 /* A perfect round (client.js showPerfect): a gold halo and a crackle of lightning around the answer, then a quiet
    glowing ring until the next round. Centred on the answer (map-container pixels). */
 .perfect-halo { position: absolute; width: 0; height: 0; z-index: 4; pointer-events: none; }

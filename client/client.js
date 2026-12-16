@@ -797,8 +797,21 @@ $(document).ready(function() {
         sounds.playRoundEndSound();
     });
     socket.on('draw booted', () => {
-        commands.drawCommand("You have been booted due to inactivity!", "Please refresh to rejoin", "", "", 0, false, false, false)
+        commands.drawCommand("You have been booted due to inactivity!", "Click Rejoin to come back", "", "", 0, false, false, false)
         booted = true;
+        // Make it obvious: everything goes grey and still (design.css body.booted), animations stop, and a card on the
+        // map says why, with a way back in
+        document.body.classList.add('booted');
+        if (chronoReady()) chronoReady().paused = true; // the clock, the pendulum and the door scenes
+        if (!document.getElementById('booted-card')) {
+            const card = document.createElement('div');
+            card.id = 'booted-card';
+            card.innerHTML = '<div class="booted-icon">\ud83d\udca4</div><h2>You were removed for being inactive</h2>' +
+                '<p>Nothing was clicked for a while, so your spot was freed up for others.</p>' +
+                '<button type="button" id="booted-rejoin">Rejoin</button>';
+            document.getElementById('map-container').appendChild(card);
+            document.getElementById('booted-rejoin').addEventListener('click', () => location.reload());
+        }
     });
     socket.on('draw idle', () => {
         commands.drawCommand("Waiting for players to join...", "", "", "", 0, false, false, false)
@@ -1015,7 +1028,7 @@ $(document).ready(function() {
     // Spinning globe in the lobby, on a local timer (it used to be driven by 30 messages a second from the server,
     // which stuttered on slow connections). Skipped while the tab is hidden.
     setInterval(() => {
-        if (myMap === CONSTANTS.LOBBY && !chronoView && !document.hidden) map.drawAnimation();
+        if (myMap === CONSTANTS.LOBBY && !chronoView && !document.hidden && !booted) map.drawAnimation(); // (still once booted)
     }, 1000 / CONSTANTS.FPS);
     socket.on("render map", function(id, style, room) {
         map.setStyle(id, style, room);

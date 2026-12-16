@@ -657,7 +657,7 @@ class Chrono {
         globe.addEventListener('mouseleave', () => this.globeHover = false);
     }
     tick() {
-        if (this.mode === 'hidden' || document.hidden) return;
+        if (this.mode === 'hidden' || document.hidden || this.paused) return; // (paused: booted for inactivity, client.js)
         const ctx = this.clockCtx;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, this.clock.width, this.clock.height);
